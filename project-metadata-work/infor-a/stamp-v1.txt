@@ -1,0 +1,8 @@
+stamp: 2026-12-03T11:55:33-08:00
+line: infor-a
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md
+files (path, bytes, sha256):
+../project-metadata/infor/README.md	3316	c6d92c8c75c7b3dc8ba79452e9d0e3098730eae6dd556661dc546f6988674da2
+../project-metadata/infor/00-context.md	12439	b05b3ebf8ec4763b9bc5991b31544cf342403ad850bbfc0bfb66946aa39c01ea
+../project-metadata/infor/01-spring-cloud-kafka-outbox.md	80174	09667686e4e700d61db6367ca7d929f525f5806e6d7e86fe45e734adfb6a19e2
+../project-metadata/infor/glossary.md	6681	6926f59bd9a705c084a20372921284a0f56f5dc376f34ab2f3ae11591a44eaa9

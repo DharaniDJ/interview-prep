@@ -1,0 +1,11 @@
+stamp: 2026-12-03T11:54:36-08:00
+line: mewt
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md
+files (path, bytes, sha256):
+../project-metadata/mewt/00-context.md	2845	e33ba2f0cb9f1f4824e00d4bb81abcc8da6d7406a783a2b4b4e524947f720e07
+../project-metadata/mewt/01-bank-statements-microservice.md	19144	f5091c236628f58e50e6d6d79d7112f8e87a531f4f44f5c16a28c404eb91fe3f
+../project-metadata/mewt/02-onboarding-pub-sub.md	20916	6b94e3090210da39f5e212b0a0b6a4cfc9a42a7f1dd088936c656515c320a377
+../project-metadata/mewt/03-account-verification-log-pipeline.md	22206	d56d090642688700686a0dcd5e262e5ad5dbbdd2eaa487933d5da0f2a111fffe
+../project-metadata/mewt/04-backend-monorepo-aws-sam.md	18021	ef64b7730050ea72794f0909aefc918fc0c302a502c51ef4259a85013458f613
+../project-metadata/mewt/README.md	3616	6eb8c30e8c23c6a493dfff6dc616e72bea473e756fb8f3d83b0f93d83dd24a34
+../project-metadata/mewt/glossary.md	5397	2a58b87f0cb6094ab95dc7fc8896b4a2e8e0ae40e8068320f2545a4207f7c302

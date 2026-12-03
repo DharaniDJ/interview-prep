@@ -1,0 +1,8 @@
+stamp: 2026-12-03T12:33:20-08:00
+line: rheem-a
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+../project-metadata/rheem/README.md	4558	0e39d6839d4c15fb4c74233e68a5a8c83c4e1ccd9cab30c01cf02e53869f0494
+../project-metadata/rheem/00-context.md	17886	d73154c214ecd556bf536c8852a649e9fcdd14f083eb7dd062958936792d8b1b
+../project-metadata/rheem/01-jenkins-jama-sync-service.md	79211	9c4fbbee217d2c2e4e5fe0d6feca00726c52a91563b114215b54d710065103e3
+../project-metadata/rheem/glossary.md	7010	de084eb9aaf68f9b22fb118585a41d402d560ca11acb4b649bf2e3f112214cad

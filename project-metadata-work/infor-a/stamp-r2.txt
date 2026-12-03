@@ -1,0 +1,9 @@
+stamp: 2026-12-03T12:16:19-08:00
+line: infor-a
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+/Users/nvchinta/.kiro/crew/workspace/interview-prep/project-metadata/infor/README.md	4633	eb5bb01bf2ce5551e83aceb3fe7baaf99a602d6c276fd0bdf0eea78a04dfa780
+/Users/nvchinta/.kiro/crew/workspace/interview-prep/project-metadata/infor/00-context.md	12701	5b0f7ec5f7bf3165c342af7d8238e695a6bf3e6382c10cbf162319d8f33fe39e
+/Users/nvchinta/.kiro/crew/workspace/interview-prep/project-metadata/infor/01-spring-cloud-kafka-outbox-part-1.md	35435	025a3f8d60703f88d6190e181655ef09ce09ad0180129667ea57f3b7dedec46d
+/Users/nvchinta/.kiro/crew/workspace/interview-prep/project-metadata/infor/01-spring-cloud-kafka-outbox-part-2.md	64322	a4e3a6d0e97dc6e796878d42d866428af4fe2e92f4769ab8d4bf3e39efb2c095
+/Users/nvchinta/.kiro/crew/workspace/interview-prep/project-metadata/infor/glossary.md	13927	17a17d8624e67e65ecc072fbb627769a4285dabcf9b364271fe460222b5338df

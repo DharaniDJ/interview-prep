@@ -1,0 +1,8 @@
+stamp: 2026-12-03T11:53:46-08:00
+line: ragas
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md
+files (path, bytes, sha256):
+/Users/nvchinta/.kiro/crew/workspace/interview-prep/project-metadata/ragas-evaluation/README.md	2660	e43dc0c4288a44a171934369a204d15f7392cc902e0f3f657d22114f3b83a2ac
+/Users/nvchinta/.kiro/crew/workspace/interview-prep/project-metadata/ragas-evaluation/00-context.md	3119	c175d6116bca5dc8853c3622560680bcbe1f33bdaebcb43e98eda5d9f14ac743
+/Users/nvchinta/.kiro/crew/workspace/interview-prep/project-metadata/ragas-evaluation/01-ragas-evaluation-gate.md	71046	f0eac9217d8cb006c1cf2475e30b59b8ceb876ac1bfe80b570ac7562d8d372a8
+/Users/nvchinta/.kiro/crew/workspace/interview-prep/project-metadata/ragas-evaluation/glossary.md	3348	4846533f9cea6e9d8760e37ba70a1553cf5c1daf7cc0754de5e7afaa795b0b3d

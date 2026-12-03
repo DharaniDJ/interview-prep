@@ -1,0 +1,5 @@
+stamp: 2026-12-03T12:00:49-08:00
+line: infor-d
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+/Users/nvchinta/.kiro/crew/workspace/interview-prep/project-metadata/infor/04-web-workers-dashboard.md	63499	aa43ab10bd9509a110eef9ece486e0d9af5453948e430ce043dd24e49c7fd158

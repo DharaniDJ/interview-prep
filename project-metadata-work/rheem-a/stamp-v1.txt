@@ -1,0 +1,8 @@
+stamp: 2026-12-03T11:54:49-08:00
+line: rheem-a
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md
+files (path, bytes, sha256):
+../project-metadata/rheem/README.md	6629	846aad48f4e2a91b863df26ec0fa114a189e6abd0d498bf4bf37a40e9f8d8997
+../project-metadata/rheem/00-context.md	17980	6225321bcdd5c68912dac5f11dbb8471a27d6e88d4a5b733d61a8c46899d678f
+../project-metadata/rheem/01-jenkins-jama-sync-service.md	50828	8a1135d79e2eff3e92aea3890f169144d5b69c5e0dfe17da6ac169fb35df2b9c
+../project-metadata/rheem/glossary.md	4641	52f2185abbef0564f96f2577b5ac018d5caae5ec117fac747d6f1027b1ba05ac

@@ -1,0 +1,9 @@
+stamp: 2026-12-03T12:09:44-08:00
+line: dbrd
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md, every review ID has a response status
+files (path, bytes, sha256):
+../project-metadata/dynamic-brd/README.md	2515	2321fce0b8c3a7f24beba9425b1ad306eeabd7a1e589bc361027063f63ab96ea
+../project-metadata/dynamic-brd/00-context.md	5597	5acaf2015535cb709b648399fe738befe28cdcffc97bc774e7c75e22347750c7
+../project-metadata/dynamic-brd/01-dynamic-brd-part-1.md	81538	a985862b84b7a6882bd1e73d8123c28a8e89f64019d26114abf9814c992f0acc
+../project-metadata/dynamic-brd/01-dynamic-brd-part-2.md	39472	7e0d0815aef83c47abd3689b38be4230e85cd6506fb7f139993cd225f91f8e05
+../project-metadata/dynamic-brd/glossary.md	4774	a73bbaa6ed6575f5ee198a1b1c315913a27f39337c34d81fa8cc75073933cbeb

@@ -1,0 +1,6 @@
+stamp: 2026-12-03T12:26:17-08:00
+line: infor-c
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+project-metadata/infor/03-erp-rest-apis-jenkins-part-1.md	55773	d94a8806ad21ec9a9d205b845e3d2af8ebfb53e460a1f37ec953b44f585fa7c6
+project-metadata/infor/03-erp-rest-apis-jenkins-part-2.md	36087	20cb212498fd4028897346c51183c9abb6a78a297f21329bc487cacb2a034c0a

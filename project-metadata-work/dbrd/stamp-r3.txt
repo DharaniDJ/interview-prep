@@ -1,0 +1,9 @@
+stamp: 2026-12-03T12:46:06-08:00
+line: dbrd
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+../../project-metadata/dynamic-brd/00-context.md	5558	a9a263d78c72ac4f4185ebc012c2f9bac0546e9163ebc6dbcd5c075312673845
+../../project-metadata/dynamic-brd/01-dynamic-brd-part-1.md	78258	4a9ded147f0ea3c721642b7036388885afbf75db1d043933ac4b484e307d2e63
+../../project-metadata/dynamic-brd/01-dynamic-brd-part-2.md	56774	ac20d86a155536a32933b2421013cdff3e7ba85c4934a835eb7e11b6e5bf2897
+../../project-metadata/dynamic-brd/README.md	2558	8f1f3428b01c828d143fa1b7cac2340b29a7f85a68fe2b0d26de2dfe541c11a1
+../../project-metadata/dynamic-brd/glossary.md	4774	420cf6619e47dc7ca9b1b5dc337f86c31fa5ec65593b699df779a6077b9e0519

@@ -1,0 +1,5 @@
+stamp: 2026-12-03T12:02:59-08:00
+line: infor-c
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md, every review ID has a response status
+files (path, bytes, sha256):
+../project-metadata/infor/03-erp-rest-apis-jenkins.md	87450	b73cc8cd61cbfe600994b487848263ff45de3f3e423a46c6c6f37129d882831e

@@ -1,0 +1,16 @@
+Float32Array
+Float64Array
+AbortController
+SharedArrayBuffer
+ArrayBuffer
+OnPush
+PerformanceObserver
+postMessage
+HttpOnly
+forkJoin
+DevTools
+WebAssembly
+OffscreenCanvas
+PerformanceLongTaskTiming
+PerformanceEventTiming
+hardwareConcurrency

@@ -1,0 +1,5 @@
+stamp: 2026-12-03T11:54:43-08:00
+line: infor-b
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md
+files (path, bytes, sha256):
+../../project-metadata/infor/02-lfso-defects.md	71532	e1b49b26c7c044026d5a02d91908f0b39e4b6f10f8c0d39140872f13c4302def

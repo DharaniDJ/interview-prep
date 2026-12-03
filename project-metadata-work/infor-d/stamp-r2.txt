@@ -1,0 +1,5 @@
+stamp: 2026-12-03T12:06:14-08:00
+line: infor-d
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+project-metadata/infor/04-web-workers-dashboard.md	65229	2eec2ee3d057d370241f4f15a5a01c57b28d5cdfccb6b96e4b428aa8a3f251bb

@@ -1,0 +1,9 @@
+stamp: 2026-12-03T11:54:17-08:00
+line: fedkb
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md
+files (path, bytes, sha256):
+../project-metadata/federated-kb/00-context.md	6514	20163c5babd7f2829ee9230ba9ee6d66f32d42fd45d8b718a24db02cb195271e
+../project-metadata/federated-kb/01-ingestion-pipeline.md	60019	ba33bd400336796cd5f6071dd38cd2d57a2e0930e8ff509d470c59152d10212e
+../project-metadata/federated-kb/02-self-service-portal.md	27239	fe39cf4e5bca67cdc1c9de743a051450bec9953b7a38ed6599cf664b2a37b77a
+../project-metadata/federated-kb/README.md	1996	e866719093932edc5cc848f45c642ba923e21e03d4d6c81e7a8cf4f4f2ab81f6
+../project-metadata/federated-kb/glossary.md	3348	66cb1d4f7dedbf3450b552a9235c0fad6977c36fecff905042c5c9730a565bba

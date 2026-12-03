@@ -1,0 +1,11 @@
+stamp: 2026-12-03T12:33:44-08:00
+line: mewt
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+../../project-metadata/mewt/00-context.md	2390	0b1c3f695c5138ac6208dbe4d6928b7473a9d5a9bf9d90b79af70c73f014b9b7
+../../project-metadata/mewt/01-bank-statements-microservice.md	23132	387fa26132e0b69da3fc612f9251a6e5488a65d72dd0d227bb2deb63dcde253e
+../../project-metadata/mewt/02-onboarding-pub-sub.md	31472	d43307bf605ba84616df24a467f1c1c1e9be08aaa7c11f5c09d5eda076deec0a
+../../project-metadata/mewt/03-account-verification-log-pipeline.md	35550	b053c5ebb85036ce2764403f78e159179dbd554dd8393f9177296b520db99b5b
+../../project-metadata/mewt/04-backend-monorepo-aws-sam.md	25553	62c9f17ebe1d6c7179ce1b8f75be43a764c70e198fda00b3037f553a4546d904
+../../project-metadata/mewt/README.md	2887	98d16a6024e20125bac3ab1ba58d89743af4eea3a0906b41bb0ef6590a205b23
+../../project-metadata/mewt/glossary.md	9002	779d9b6ad36b51db4b8fb1d755b64e2e2f9c8b79ae6be2b5edde05088b0185dc

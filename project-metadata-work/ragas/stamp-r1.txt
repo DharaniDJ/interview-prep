@@ -1,0 +1,8 @@
+stamp: 2026-12-03T12:09:46-08:00
+line: ragas
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+../project-metadata/ragas-evaluation/README.md	2179	9c10ad6114eabc6a8395a21b97b0470a85b551834a636b70e7888dc88baca6b8
+../project-metadata/ragas-evaluation/00-context.md	3673	a801a6db84764a51645a3417e48139360e4eac6032e2dbc3ec575e4abd577fc4
+../project-metadata/ragas-evaluation/01-ragas-evaluation-gate.md	91865	f5a80ac95cc771bb5b7f246f7f13d593d8e6e291b46f5426d56593be2c386823
+../project-metadata/ragas-evaluation/glossary.md	3632	8ff71182dfb0f508fc74dbbfedf5463c94f1e28424870d886b172d510c6c07c8

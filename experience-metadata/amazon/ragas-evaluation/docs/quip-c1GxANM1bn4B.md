@@ -1,0 +1,747 @@
+# Digital Central Chatbot Implementation Strategy
+
+| Field | Value |
+|---|---|
+| Type | Quip document |
+| ID | c1GxANM1bn4B |
+| Project | Federated KB / RAGAS gate |
+| Words | 11052 |
+| Depth | 0 |
+| Found from | seed: projects.md index |
+
+## Outline
+
+- Overview
+- Requirements
+- Long-term Architecture
+  - Ingestion from Data Sources
+  - Support Tools via Function Calling
+  - Updating the Conversation History Store and Context Window
+- Limitations
+  - MCP Server Type
+  - Hosting and MCP Transports
+  - Authentication and Authorization
+- Proposed Short-term Solution
+- Action Items
+- Appendix
+  - Appendix 1: References
+  - Appendix 2: Proof-of-concept for Tools usage with Bedrock’s `ConverseStream` API
+  - Appendix 3: Model Context Protocol \(MCP\)
+  - Appendix 4: MCP Landscape within Amazon
+  - Appendix 5: Meeting Notes
+  - Appendix 6: Task Breakdown
+  - Appendix 7: Working Backwards Plan
+- Comments
+  - Comment Thread 1 {#comment-1}
+  - Comment Thread 2 {#comment-2}
+  - Comment Thread 3 {#comment-3}
+  - Comment Thread 4 {#comment-4}
+  - Comment Thread 5 {#comment-5}
+  - Comment Thread 6 {#comment-6}
+  - Comment Thread 7 {#comment-7}
+  - Comment Thread 8 {#comment-8}
+  - Comment Thread 9 {#comment-9}
+  - Comment Thread 10 {#comment-10}
+  - Comment Thread 11 {#comment-11}
+  - Comment Thread 12 {#comment-12}
+  - Comment Thread 13 {#comment-13}
+  - Comment Thread 14 {#comment-14}
+  - Comment Thread 15 {#comment-15}
+  - Comment Thread 16 {#comment-16}
+  - Comment Thread 17 {#comment-17}
+  - Comment Thread 18 {#comment-18}
+  - Comment Thread 19 {#comment-19}
+  - Comment Thread 20 {#comment-20}
+  - Comment Thread 21 {#comment-21}
+  - Comment Thread 22 {#comment-22}
+  - Comment Thread 23 {#comment-23}
+  - Comment Thread 24 {#comment-24}
+  - Other Comments
+
+## Content
+
+## Overview
+As a part of the ClientX S-team goal to launch a unified discovery experience for 100% of DA offerings on Digital Central this year, one of the critical components we will deliver is the Digital Central chatbot - _Parker_.
+Under the current scope (as of April, 2025), _Parker_ is built as a basic RAG application that supports multi-turn conversations as a collection of single-turn requests, i.e. each query to _Parker_ yields a single response. When DA teams register their UI consoles  [Digital Central prod page /onboard]within Digital Central using the Admin Console, the information provided is ingested into a knowledge base that serves as the source of truth for _Parker_. Users will be able to get information on applications onboarded to Digital Central alone.
+​
+But this current scope is limiting, and isn’t close to our vision for _Parker_ as a virtual assistant.
+[image: RAG (5).png]_**Fig 1:** A single turn in the current RAG application set up for Parker._
+In addition to answering questions about applications registered with Digital Central, we want _Parker_ to:
+* Provide information about a [💬](#comment-1)variety of subjects within the Digital Acceleration domain. This means integrating with [💬](#comment-2)additional data sources.
+* Take actions on the user’s behalf, based on the information provided. Ask clarifying questions when additional information is needed to perform actions.
+* Redirect users to relevant resources, or applications within Digital Central, when it can’t perform an action itself.
+* [💬](#comment-3)Support gating mechanisms - such as access control based on a user’s permissions, or restricting access to data or tools on the basis of weblab treatments. Mechanisms such as weblabs can also be used for experimentation.
+As more teams embrace GenAI tools and capabilities, they will build their features and expose their data in a manner conducive to building GenAI based experiences. To thrive in such an environment, _Parker_ should be built in an extensible and scalable manner, i.e. integrating with new data sources or capabilities in the future should not be effort-intensive.
+​
+This document outlines a high-level solution for how _Parker_ should be built keeping all this in mind.
+## Requirements
+Moving forward, [💬](#comment-4)the chatbot handler should satisfy the following requirements:
+* Collect metadata from the front-end along with each query from the user.
+ * [💬](#comment-5)Weblab to treatment mapping.
+ * Authorized businesses and corresponding permissions (“Can View” vs “Can Edit”)
+ * [💬](#comment-6)[💬](#comment-7)The Digital Central Mons application that the request is originating from.
+* Retrieve contextual data from internal knowledge bases.
+ * [💬](#comment-8)The data sources for the knowledge bases can be internal or external.
+ * The KBs should be sync’d whenever there are changes to data sources, internal or external.
+* Multi-turn conversations should support answering queries as well as performing actions.
+ * Actions should have guardrails around them, such as weblab checks for new actions and authorization checks.
+ * Actions should include backend execution actions as well as frontend redirection actions. (For example, launch creation in LA can be either a backend exec action or a frontend redirection to `/features/launch` route in Digital Central)
+* (Potentially) Support fallback actions that can contribute to response metadata, but not contextual content. For example, Amplify AI SIM knowledge base integration.
+* Record granular metrics and logs.
+ * Record latency metrics for every `ConverseStream` API call.
+ * Record metadata for every `ConverseStream` API call.
+ * Record normalized `query`, where applicable.
+ * Record metrics for each action invocation.
+ * Record metadata for each action invocation.
+From a Parker deliverable point of view, the chatbot handler should be able to support the query categories outlined in the Parker BRD [Quip doc IDQfAEF9zQsL: Parker DCs Virtual Assistant].
+## Long-term Architecture
+The diagram below illustrates the proposed long-term architecture for _Parker_ in order to support the aforementioned requirements:
+[image: ChatbotHLD (1).png]_**Fig 2:** Proposed Long-term Architecture for the Digital Central Chatbot Implementation \([source]([internal link removed: design-inspector](Macintosh%3B%20Intel%20Mac%20OS%20X%2010_15_7)%20AppleWebKit%2F537.36%20(KHTML%2C%20like%20Gecko)%20Chrome%2F133.0.0.0%20Safari%2F537.36%22%20etag%3D%22c00Sa4MNZ7GC-4DtjuFk%22%3E%3Cdiagram%20id%3D%22utMq2h2pFgd4H7FCkD3TF%22%20name%3D%22Page-1%22%3E7V1rV%2BLMlv41vdacD7hy5fIRDdr0MSgKbeOXWRACgggOoEB%2B%2FexnVwWSENG2vQSt90xPN5WkUrVrX57al8oP8%2BhueTJt39%2B4k64%2F%2BmFo3eUP0%2FlhGKapGfQXWlaiRTfzlmjpTwdd2bZpuBwEvmzUZOvDoOvPYjfOJ5PRfHAfb%2FQm47HvzWNt7el0sojf1puM4m%2B9b%2Ff9rYZLrz3abr0adOc3orVoa5v2n%2F6gfxO%2BWdfklbt2eLNsmN20u5NFpMms%2FDCPppPJXPzrbnnkj0C9kC7yubG%2FnONKtfu7PXpYk2fTxYU%2FmzxMPd%2FxZ950cD%2BfTOmpqWwUtz9Mxz%2FM8jJHpBz0x7nBeHZPxKIbzfKjTv%2Bv748H3Zym%2F6rZdjHvmEbt8Lyl%2F6o7h9dXFcdwc%2BEc%2FOmgPRoE7flgMs49%2BtMZ%2FS1e8ShvaUuCT1NGJQd86d%2B1x%2FOB57Tn7aPJeN4ejP3pS3oXT8%2Bng3H%2FdDD3p%2B2RWPm5P57HaHY%2Fndz707lkupv5HNxS%2FmEc0%2F%2FR7ZPRpL86mPnew3QwXx2079rBZHzQ9R%2Fpcm%2FyMO7yCOhHd9DuT9t3ucfB7GE9MmpvG4Ztl%2Bx8zjO7vZzlGV6uYxVL9FMr9PLFdscrFXgkx2LM1Yvq1pr81ai2Fs449iZ395MxzXxGP4pWu6h17F7OzltGzmrrhVzJLto5v9PrdvJ2z%2Br43tuSZraazf273B1EntaDWjTLNkt2qZCzjKKZs3p5O1fUSlqu7ecLvVLX9EtWKUoU%2Bkc6J4RXUxg7vCSFJV1w1jI7jfPFh0mLvifSoitp%2BXbSMukMYScNbdTukLHmef0w8iNiicPugAae7%2BOfYRMva6SV%2BZo4yBuMGqt7uTgkEMSMXm5NZHFfKI%2F94mH%2F%2Fr%2BL8tX%2F9rqjUvt4ePff3%2F%2FN5fU1k64leDZfhYZ3CvL56EGjFy9uiIMv79vMDgvCGtR2M7%2FD%2BEkiD3tEjSNajCk%2Fa5b4P7QPRqMzemrAKwijGc6B5GXuL5%2FUF7Jp2u0174mnxUAiyGI28%2BeY%2F%2B%2Bo2JmRCZ34kzt%2FPl3RzSEYKkqZD6GQFmKcxQZY5EMLdhMBFaae0Bb9decb%2FnhLvfY7bxQKddcq%2FK6f164uCtaVU7Zr%2BdyuhdwDdfcwd%2F%2FPuDHuj%2Ftd62fh%2BOjWMRvHH6MCNdvzbFP3cl3D0nNWyTNJ2rukB7tmoVDwbMvI95QKfEYFvjtRrJ6tl0p6L9czvTwRxSKidDSNRMK081q7UzJ61lNEWY9hsVgcLMyDyRRT1KGHaKaYhGHkSJ%2FkZiti6mVuTC8051ChbznDGMX72JPlZvPpgzd%2FmPoYR8fy%2FbZXzGmWb%2Bcsnxa8mC%2BBDe18r1OyCp1C510nuFM%2Bd6uXrKGUtzLIGL6wydmyz7b1vexzPh%2B3z5a1bZ5NK8U868VMm2fbUuZZmWdlnpV5fhfzbD9JcmWe39U8R63ZNzDPye1zmnk28ntonk1lnpV5VuZZmef3Mc%2BmMs%2BfYp6%2FuXc7b77UuV3ItnlWzm1lnpV5Vub5ncyzcm6HtriTNM4we0zF0PLl%2F%2B9hIm4IbWCkSTx73p7eskZtViM2XvS0Zfq33vhahDBqEwHuXwILDHsnLFjniMGUd9uzmzVEiMAB4vnJrR8CgjEJODUyQc8ns8FcWA6PGA%2FLdQgoMPDao9PEDZ3JfD65i9xQHpH6oAuYiXnYlr%2FW%2FdDQeLp3S5a8g3ZAUncgZy6wSASjFBz87xPxSG6diCdlqljYBiSlFDySzzQcEfyj4IiCIwqOKDjy5nAkVC9ZgyM7pxKz%2BX9DT0ODjTjWyMwcMzG9G1KIREmBTr6Rt8LIfy9vhfW8s8JMc1ZYdrbRQV6hA4UOFDpQ6OB90EE%2Bm%2BjgQ63zbqN70x6PJXR4Lv29tNPk%2Bt2%2Bfyl%2FTqbzm0l%2FMm6PKpvWw7hRjhhgfzmY%2F5HN%2BHcL%2Fz6w5S9nGbnkrMIfYzJi%2FNBB0bbDBvGkbq0bNg%2Fzr%2FDpoT%2Bfr2TtXvthPqGmzZhPJ3AQpHguouCA%2BzsnGpI1xcI5G3QASjyHDaJSmk5uU%2FLuvD3t%2B7u5vPCGeGPqj4irH%2F1ED9vggR8tT6ftVeSG%2B8mA1eG653M0bGBMIcTrUhQL0sdx%2FMT9lqH90%2F3F%2FO77DaO06376h5jhRvjWpPrsGobSniCn3cPPmmZOs6LvtILmGxunbZPd1Xuels%2F7ObOYB1DztVzR1Kxc3vN7FuERrW1rnzT5UGe93%2BTzeqHjky7OeT0CqFZb03Ptgt3NFXW%2FaxI8M2zT%2BEj8lLd1u5A3tFzB6tB4CppP0KnUzXVKnZ6d7%2BS9jvW%2B%2BEntC1L2BV9l07dH%2Fp5R%2B67Tbf9v72Hsicm%2BwNtT2Ak9Jw9zWn6CaeGJClvBqLeKKUWDWsnw0mJmHiTnthVmOiaBMC1qB04b%2BBvHk4yKfZZ%2FSS8U4kAoJfiUlqua8eBTYa9B0lsbyb0pd%2Ffzhq6bup7rtk0DvoZirt0x9JymdfV8XusYef%2BNz83IgIdpr%2F0vylS%2Br%2FPFKL6X8%2BXfXSFPxU9e7g15hSUTJxlVu8%2Bw3786OLY8Bnoh4TEoJQyI8NfIp3a4HnJ6cXdHggm3OsqUF8IoZsfAqg2c2sDtr1V6DTwsZhMe7qeBfbfohjKwf2Vgk3axpJUO7NeZ2KStTulqL4xshlz9ysgqI%2Fu9jGxGA1UfaGQdukk78cdlSEZ5NhvM5u0wS2%2FL9M795YsS%2BMyNTkmzt9xNzIySSBK1OnwDLKwMNdPd9uEPG5n7MK4zYWf1iPN25PfmT3p4Z8jvG%2FcbbIVz1rPG9hMy%2F%2BLmUNds2RDxzOppqX9Gpl2zYQJjFozaV1FvKslt752sCn78LfzYZZ3ePq%2F%2BFQjCfONQRcYRxNbh1k9QRZrEx80R8W9aV0nTgbqXxNF%2BEltMYPver8QyWhPJaGhwx0f1vzr4zBJMP3uDJXDEIfdXDlu1sIX%2BTbzRJl4SP0niHompD5cEnYyj858143p1aHWulg9eoA3aPy80z5k8nppds7uyTXdlP3p33qM7LC%2Fco1LQvfMG1Z83886JHZyNb2btK3t6fvlr0v15sTgbFB%2FpKfN07AWnd6XV9aq4PGvc2qemuK86ODTbVxda29EGZ87hwj%2Bq9tsnv%2B%2BvjRvt%2FLJquT8PLbrHaF%2F9Nut3JYvaFlWn3D8Tf%2Bi91yNvXLvvGFapOqw8uJck04e%2FBjWr1Zj1q0fl%2FvnPi%2FvuyXJ0fjsa0l3z%2Bp9fw%2FbJSLu%2BqmndP79Gp0FLO9WOVy3jple%2F0kmKSw%2BnzQu7c3c872gXR3%2Fo%2BvlRSWv%2FuZhdN6y7qnlzc7Yqo%2B8iUen%2BmkZ%2BeVV77Az0Q%2B%2BuNqH7Ri3zQvfumo%2B1Yf2R33dcOuxcHefx%2Foufo4fWlf54UfnVo%2Bs0g5rm3ZWm1w1t0KF3X19W%2B555seoY89Hpn%2B799c%2BLCc16SVS4a18tZ0TZh45hj8Lfp39%2B6Z2TZql699u4vrIfr0%2Fqg%2FNBa%2BifVAqYv%2Fzz3Fjn9VuPx3txcqy1rn7deEZzUD25vu%2BcLErVQc05a1T1C6eS1rek8y%2Fqq95vX9VL1RH%2BfXHTuevOMB%2Bf3uvSyvoN8XfXGN12T%2Fq0Yv0FzWNyfTUat3%2FW5e9iYgX5j7N4vA5i1JdvPbyhnvqYWaPRXJ0Oy1atcau7w%2Bas1qg%2FnDnNBf17URscOjWn%2F1AL6uZZo2mcXS702srSa87twg1cq%2BrUl6dDT6PfRm1YoWf7D2cNj%2Fq5XdVW5aB2aS1qjmvT8%2Fap07ROh7dmrVG13aHXrwdV%2Bu1qbuPWcoN%2B8tmVe2kFbtCyzxouXfMeaFyW69RXVadiUj825IH6leOtU59N6%2Bzo0HXpXlyjP2btaGG4R9aKrutuo9lvOBV6J8mfI58dlh%2FcYV%2BrNSp6teIuz44sulamZz3t1Gmt8B4aL7VV%2B%2B6wHuu3NqB7G62AxmtXHVenfjU3oGvOLfXbenCdiuEGVfvsEjRs0m%2BPnm0ta6vks0x%2FPCfoP6zye%2Bi6WRuUdZfupfXAOHQa0%2BJ0SPRz6tTHoUtt1G9fp7VZ1bA2RxatY3lFf4zq8aS%2FXtuh7NupEx2rK6L%2Fqlrh%2B6nvlk3vpvWpa6fD5tJtuIbb6BOtmpp8VqPxJJ51k8%2FS%2FL3AddxVLaj0aw33gfiGdBbx0Gqh0XxpXH3wgiHm6xL%2FYExV6pfWi%2FiJ1jFgWuHZwOVnXXr27NJa0j3Qf32sNc3XOGvUbfAirW1A%2BmyBMVST422QXhs2zTOnqm2Pt0l8W6X18czaZVlea8aunTleUKN1l%2B%2FU1%2B%2B8tGiOdbrejNAwfJbXx6L1XtYusT6x8cZ4sR4kxjskHuF1aulnR2WN%2BsV7bOIHi%2Fq1tnmsDxmitj6N89YiunMb8Q29s87ygXfWIEdEv9rQoz4qBvP%2FiscSkOytIG%2FgfeZJxxUyEVQ0yCj1JX%2BXbWpbnF2W6T75rFMPiMYm0QBtgi4ko7TuuugvbCN6DOubd4ftNGZa92C7vUW8T7plPSboJIyB222iDdoDGhfmSDJBumVI421UtVpw24f81wLQnOg0IN5bWfQeTyfaaLJPevY2fJbe3aJ59E3iFUk7oiPJa82p0LpUA5JBOY6KlIG6RvpjVWNdg%2FvLKyk7pAeJTsM6rct6TlhH0pflpexf9uGaLvFETdCT73HB8051JekJ3amdkbxgTtwfrz90oEeyE44V7%2BZ2sxZ4K0kb6KsZ3UNzIN0cQDccOvJ%2BmrOLsRJf3ZJs1EU%2FQYvxBemQwF0xfSArhtC1HvEW9GWL%2BiR9Q2tOPLggXevIZ%2B31s9A%2FNBbio6Vc1%2BWpU6X1aYGfDHfohuNGO%2BlizwT%2F0R%2Fo5pBmNA%2BL5gM7UbU3fEBzGsIWtSzSDbpYF3nvkPjd6a%2F4naJf0mFkQxzZr1OhMXhYg8UZy966Db%2BDWpRujVt6R9moNZqWWJ9YO3glWI%2BJ5JbW8QH8RPQn%2FiXde2lZLmSPZI7esUrKLfEpvb8OPQE7Snqkwm1sI4atBduIy8WS9L5F8wVPkIzUmVa0DsTH4p3Qw0Q3zYWeIRtN%2FLmiuZgk8xjbkuSG5t8Ez4O%2FQGfoEuKXCq0%2FyUNAOphoQbzJfETvtciuLWn9bcF35eX22F2yTaRviG4ueGptE%2FsWrVvi2bithVzSeyCjLMNxWyvWR%2BhVYIPEs2QTSReT%2FNehG0n2LKHfaM1pvcH%2FOq0RYQvi5wC2lmwJ9Uu0wHpobBMDpkXA%2BhCyR%2B9aP0t6FLzCMtPweEzgw9izTIs%2Bxg%2F%2BpzFBvuqQRRNrgGcJq5AcecHZET27sojnq7B5unwv2Zsm3osxk1zVCd%2FcUv8tMebA5ffWLuWz9Jt4wthagyHpN8el%2BdV14DPIhBvUl1iX9XvXz1bJlrms70jnrwQvt9ge8foQb8EW05zI7nsCHwn5IR1XsSGvScwkZLC%2BYNuxgg4E75UXEhdJeSTeIt26xlSNcJ2hC%2FpEM6wPdNgtcJEJXXwm9AfpxQrxaVmvMk8QraFbnD7pHtjzPo2JbCbzHvHEkPUWyQrrLbyTxlEheWH6Qg4tpllA8kLYktYLMh24jEdakFlL6EOiH%2BlwkkWar7uC%2FqhhPljnoEX0pvk3SI6Y3sTHQZXe0yd5Jz1Nskb6HPbVpPfSs01gWPDqTPAi2RCnBZyxPBM6nWhBtp%2FWkLFcg%2BQ4aEqe91asa4d41gUOJ13aYjsRlxeMubWiZ4knoFNjayBtR5%2F4rb%2FaxrUuvQeY1sW4%2BwkZ1mCDXbKnRKttXOtgDaqEx4hWWIMAurxqgedr28%2Ba4BvYGeIj8Sy9owZsgb0B6Yoa1jqokJ7EPqKyYjkMqlgD8BzhXHqW3%2BvSs0SDBtkRrEHg4TfNl2iH965oDQIap1MGTjIkniY5bYlniZ9cYPyt%2BUSuVVzwLq1VBTqM%2BKKO9SFcWiF9nNiP0FyId8h%2BtrQa67IFYVcLckR2s7KEDac2YdeJH2lvZIm26DrE8bbUecv13sRhXaQB5whZKJvMG4zFwZP9FXCSK%2FgKdKR%2B6xg36G7Q%2Bppso4cu9CFkjLE4xklt9Owt9AO9k%2FoJsAerCJwFfdhoLWheyf0bbBb2StR3HWsk8AjTsp54VuhDGiPrYeJJ7GOIN4jHApLtyiLZN8lNlbBxn3BlU%2B4NPcaIxA8z3ucQDqZ1WfBaDGBnMN%2ByJfA6YXia%2Bxl0Key0w5iEsLmYL2EJC%2BsgZYF0Cu%2FFNIEdCf8RHqixPorJkdhf0L3utoxJbOtZEu%2FF95VsJ0luiWcZE8TsVdM4Zf1A8gtMGLdXpNNxL9GY8AHbbsFXpBMIiyWeFfs%2Fek7u%2F2B%2F6f3gmZXcV0b29ZBd4teA9P%2FR9t4xjt8XiX0n74lINvuEP1rYu3DfYg8X4vNb7NnwXtgcg68xH9N6DN0l6wXaaxFNDaYT4WhBf8Jawz74Ff0uWA9g7RoVfha2gjAX2Zoy1pLG27eBzeTakby4mGOf73XKsCsGdBHdS%2B1N2D5gao3Wnfjco2c9svvAU8RHQ%2BAJ4eOg9Vo%2FS7oJOovoDBuK9zRtzIfGwftV4HnYD3fA81nCvtG7lmvZw%2FwbTKclyzT2dUEot2Rbh2VgTknjlqQx9tCEax1gYleuLfYxvD5Cl5CM1Fg%2F7tjX874f%2B9CWzviwgb1Amf0R2AMxXmwwz1nQF9hruGyjiS9ID8u9MsuIsJ3RZ3mvrLliHx3ac%2BxviLYVsVcm%2BwB8QbpmxetFNpH4MQj34C72tLxXxrPEFw6wWLMvZOYW82WMwbo%2BoL2EeCfRuI%2FnJD5p6Wx%2FA2CWJtG8CbtJusmlZ2m80ItOWfA5aEP6l%2BSL9xa8XkEfOAg6mTCTZXDfAe%2BlVmwfHGC%2BFvWNNWG5xj1i%2FwPMB6w5kH4d1ruE2ckGYD0ZKxB%2BqPKzjE8M4AS6Rv%2BukA6nfShf69Pa0zVH9FuDT4f39LjGet7A3pevBfDpkI29LMOXQjapDIwkMQThGacPO8l7COxnzqCDBSYim%2BXCR2JABuB%2FAL6l9yyl3iS6VAk%2FEZ2IbjWiI62dwFNRnhA8FUAnk2ySvsReDPshllWyK9D3wIWkw0Fn6LFL7GlJZgLIAew5r5HJPgbivxrj3aoBPyFks4Y9aVCGjhM4G%2BvHeD7Uu9hPxa9RvybsF9v6hugXOI7584gxhkHyBNuoi2eh90mfwE8SQI77sMXwyWG8Ju%2BZGlWxT1hBNqHPsWfCs7Q3IZxA9OsD95DtMYA%2FpN8Nc6H7Xe5X2Fui1YqvQZdR39g3MlYxGJ%2BTjhA4DrIDLAqfm8BMjHsYA9YFfsRe%2FUjgLaITbMUKmIPlifqh3xL3uPApmrCZAj%2FWiW9JdwFvAafyfFxd8A3h1KAp%2FQuw5beG2Nt4%2FKzYixIOHjAOsJnnQG%2BWEehgss3Aj8CAghZBTfA5yTzJJtNRYDNeD9rvnPJegvgDmIPXjzGWCV6v8T4Ye5kW2eI%2BxixoNaxIWuFZor%2BD%2FUyrD7kWfNEKiN9g15fwIeJ52C%2FGOUiMAI0Tz5JetplWDdKPq8SzTlP6K%2Bga6VYxporJdod0NuwKyTf1W5XzacK%2FxJioHkDvlkFnelbMh%2FT7kv3L7BssC51Me%2BUzYGXaixFN5TtvSY7xnPQ1NCBbwqdNtgb6HXrVYL3KehT7d9emuRqMh%2BAzDvrSr0I6gfbgLq8t5BayBrltsW4lGaR3VQizkq1aYb9G%2B5DAk89WSZbK2Cv1ie7E59BvLnz%2FK9aVNEfIG8mIAf6rwS8XtEyhz6H7yixf4tlbi589YlsAepIslEn%2F7dYleJbaab6uyf4gyCbPv2wKXQQ8XNeZnxvNmdBdZFcDmg%2Fv0coPZ8JnHLC%2FEvv4gOYVuJrYo7VoHMBRVfa3u%2FDpAUOuGKuZsO3gYREDwBrB9sDWwF9Q1YS%2FtS%2FeC3wShHtDF3hFB9aWPtYVfEk0v0DsxVsWv5cxE3AR%2ByEEpiW7Ch8HrfFKxko09p%2FDt8CYtqkxphV%2BZAPvJf6R9r4qfDpD%2BFSbAmcQpid7GPDz7FumPVujb8p9CY0f2KgJu7xinx%2FxINE3EPsS7O%2FhA6%2FQ%2FpD2OkPgxFvGIeAXsicB7C3NiXgatMMevSr2Uw7ZVvjyj7bGze9ley8wPj3b5%2F292KeRTWC%2BxZ6OMT7pAfixKyvhpyU94UD3t3jPSuM3sGflfgeWKfAAfC2LxBriWdL7TjPAPvtqcFhLjAt8TWNo6tib4%2Fn4WsCXQDbSAdbnuBWvI8kWryP8ATRGul6xeNxMy7qkJeSpCbmGDugn1mEldFQLfovl9rhdos%2FtCpgBeLAeCL4VvgWB6Wrwp6HvAfOPJfza0JWQRY91wBl09O75sl9C0JrsHI%2BZ5IZ0D%2FTH1aAqopO3x%2FPWn3tEQSv%2BlX3TuSpV6qPSr5ZRekC0949eW3avRrebiGt1eHF7fYI%2F29HJ86PSOIyJnotoON0RT0T8rETAZIl2QfsKJdphHkgW8gDfI%2FlKJsjO3ighaTBz%2FB5NqnsYW793TxvLG4ZfNIvFnNFraznL8jq5om4Uc3q3a%2Fo93TLa1htXI71z2thubsxartaXz3vcuVZP5XJ9QorfHmUDv1V%2B30sT%2BvLPJ%2FQd%2Bt3pxLv9gdR0eWkaXvvveLIYcS2boR22Z%2F72HSpL70tn6f0aXf%2F89dgy5sikK56aso9ohpqzHFdPRrc0U8Z3p03ug%2B77Pez%2B%2FL26vizS3q%2FE2XB%2FtDUuPLq%2BQgZebQo8SDMLuvSetoEsO%2Fuxc9fcZO1d6mvK0Kz613ejWcfZZPLx7yN91b2icV3%2BGnXvfj90jIvb6jAll%2B3Ek%2Fj0CRo0f%2F0UdNBvMAcax7xx8vvGu7Pp314kW4%2F2082KdVZJzQT8zGy9xAybxu9V9240DFchzJGs3%2F2%2BJeoO2zraaQQ%2Ff910xrW7jvlrTlQkyh8%2FeMbypnvSnLjsXYanqbw4PSoj22Ahf9%2BnIvgUyktOWbT%2BXEyqJxifpnPUXHgjaOePqJcLDzm8r7RTaolII%2B1YzuD9PuJ7lyKCSPciwuRgJ8vRSFtExbgtYI%2FTULQh2kB9wOOwit5bw65IZs%2BJd4hsMlfsxBL3IpINDxkyMMR4EL2WkZr12GvbY6SxVBYymr65Fx55p2pE39FIaePdJ3uoKzQm9HW7gHdB3I8MmL7B0RjOLnHlOBbYVerIhkM2U412ouv2Ae3cRIYddphh%2BxLzEB5R9oRokh7u2SX3oXG2pLjXFhHhZgBvqByHxpGIS%2FYwIjK47pfGQTvOpvAQNlpm2K%2BI5opoOTLuwnYZmecsz3DMcldsbujUf0AmjFj7vrGhB7I%2B4eXG%2BlcCd31%2FlXkJXvbIe0ALHV4P%2BR5LZJVU9M1zFU3wQfTd3GaIbIywDbtl7MCrIrNsuL53gYjtOtOp0drQW%2Byql7UNXWW0v8k7dfp7M1Z4jRqVtP6N7bFw2yq%2BPvBA8PrAcxlZHxdRavrtsuexhuiW4O0VexyPOBog%2BZUzgcw4v3LbItG2eKINGRZGnGc4i4M9Ee6wHuEvvne5ef52dgavuBwLZ8%2BQPCJDBhHVaJvIOFrLMzLuUtsQlUI0eP3sWsag5%2Bg%2B%2FoPsDmRTwnsEb320DR7xGN3xm71LLnvOq1HZQgYne7vi69oXWXdBS4%2B2icirZ0XXP03%2BoRuI32eIIMR1GNpuocdWcj05KxaRFLRHdKomMxGiOoyzb1n%2FJu5FhEj0E%2Bo2ZES5Zlz%2FcpsR079OS%2BpfjhpsdKoj5h8bu3Mr9W%2FiXp5TK6Z%2FXUQ0VtGxL7bb2NtZX4hIa2ycC5kJugjlSdIsEO2beznb3LmNjVOOxdy%2BtzWTcwhpH8gIcZTGoo3pLHVCSDPo5uh6iMwSPT5215Y2JXEvzylB%2B7LImI7wf0pbu1rRaG0XURohsou2aH%2FI8LPlOPXYvcjIcSJrSXJSR%2BaaGGfyXqJxZC3p3hqifBEauZwF786i%2FOZellm2XNEeuZfaLxf29tgFHyfuxZyi6y7mFKWHyOraahPyVuWIcULeEBFANGSR4O8HRKaEPq6a0XZXeIqDuJ50F%2BltiBpF2%2FCueBvRmnW8jE5FeWIlo05ru1bj7NQkT6CtwhlkG1nkqAq310inr%2FUA06%2BvSz205Oh0glYclYaHPrgNImuM7Cnoh9i9HMlLrL2IDiNjIH4voo2IvJ413PV6Ei9u8S21JcbIWWyw8UvYFtfZyEdi3q5oa8XoQzY5vW1r3NyG7PFwfCIaBc%2F%2FyqI5eNH2gO3TiiP0cVvEGcfIpGiGdmfJ9hoRNFqrU%2FCcg4yTsoV1FRlfnDk150g8PeOiogKVEkcykxDv4mwGgTlo3gIzMZZChpyrb9bP4%2Bw7bg8q2nqtmNYtTdpxoquXlFvCdmTz4hgOOGgBbOxCnjf4A9k7NmMxrjoIeZZoyFGkeshzkItlXAbKImId1ckiwo3sn7CfB2SdyuxHa62jYY8dES0%2Fc6KYlLM7opjQ3LYbNF%2FIb9CUmLVM12k%2BR5wxhOwH%2Be6Qrsgc4szKECcgEmmj2gGZ37VhiNldrBFjeRE9D3EX7u%2BvwvaNXANTNRN2AfqnspB9x%2B9FRGol29f2G%2B2i8oLf6fTXmDvkTWQVIetnTWOOvHKGF6L6S3dt98p8L8l4uGaEeTlLLGqf0ZbAG7DXqW2I%2FhGOWvMKsgpWYZbkWThWjtbD5qGiIxxLPWnfHG7jjMOyvrbLrEfqjLciOAdZ0Ylxu5wJ4zqt5L0aV6HwtWZE325hjVVyjMiih24VmVh9a%2F3uy%2BS8QRvmyxh%2BkG3aem8n9mTQ%2F3H8w%2FjBNbdtSmrbKmFnsI%2FgjKK4rUCGFPfL2TWReZKcVXlsNewzQzlHhJjfV11scEl9G7ciK9SJrZG2XiMnTnfwQWKN9PUaxe%2FVOeM3tkbYZydxa1NWxnh2KKuSXwyB9ZO41U2M3ZM6O3kvMnD6UgdVrBC7ox2Z6zKb3N7sOZHhIrPXg2j%2FLrLSyO67yHzWNv24rJ9l9DfyXlfsI5P2Kq1t2Eys7xqfJPRLXWSviIoD0934MhbM2zJSnPBxJHAKqtiqC1mJE73XkJHzRW2N%2BZF9Uk9grZao7ghxBfthxLrHcRmvO%2BxlfH%2BQbDueDKTn8oTrfBuVwWmaTy0Sf97yvQWLR8%2B8Hp%2F3X%2Fb5us%2BKU29948Uyv0KcOkNfqlNx6ifj1Ea7ZBpaoZfr6baXs2y9l2sX%2FF7O75m9jmZ1u6XikyfUZDJOvUcBx%2B8dpN7ENrcjmdk5i%2BaLfxDvpbHqwvOx6rN7f3zpt6feTWq4%2BrdUP9ol%2FaWC1d8tWF1aXF%2FZjesrtPc3oc%2FfRaNGkK1Lz3dOmsk3PRcS%2Fts3HW0Ol4kcJBOGt%2BebUG9lE04OQ97i99wb%2F57hsJrrP9ejzl3p9vooSZ%2BXBd71o4uVDPveHc%2F8Pxf3LdONBrGtenBxcnHbyloQO3bkDG8sDVGC4gahc5edxgiWBLKsgEubcJyDawqHOpdJIZ195Yblp7yhRbkQ0srZma3xppkdHhVRJjBsiVLcgJ1u7NipcZmDbBPlh6YIhLKDjcsV4bTgEpphRZa8VaUDyaNNeXndTzjm8F3h74aTmKcIXsg2bCzd5cY5Kkp%2BxXiwicRcubxlwU5RpJJfRscT3sMOKU04DFBWiqCSG1Q37w4kjRE0MtkZgj5WYqPFJaEIZh5tfkfmrEm6hOMI%2BxClRTH6yrFXFuLoksHmHna0D%2FnoDBxlAlpwunxNBOBNkWZfRikQShlMpimn5Vdp3fkaNnoyjZ9LvgI%2BzmEgSx65lKTJx1rAKcblwJjfJY6HqcvyURwfI45GkeuxdLnUoA5nuCFS7lHSjXE14TzFfSj9WxCtcIwKSvtlqUEVJQx85MfZEY8LJd40ru02Dvhz2RiXOUd4N2wDXzdFmQ2C%2FNj4wlngeMvNGsJJUDZ5bOAtDlqHbWWUjOL4AlGq3uASFvS5OIvxy7pNZ6czl9yFfcHx2DQjPCN%2BizIoXTjKuBy5vxk3nARlU5bTL1wu1wQPVJfsGEy2ieOIRHmkKEPWRdk72m5l2XJL5xKbIzEfUQKNcSLwUraj9Nu0cRmyAX7mYBInmtwm6MelKWaoM2oOJ4TItrIsdavII1NaJDsul%2FG4cXkL2%2BBMXKJca9MXlyBG6WdK%2BiFQuOSSbT7CyuMy1TN2jmA9uLRfjBvzRVkmSncrXOJhclCcE1paKElj%2FudyaJTHcFk4ZIMkD6UmJAcoT8A1lHefconNLUovF6JEucVj29yLsgPmY5S02OJ%2B4o%2BjsjieKhDvRukHl%2FogACBkcIkjB2o4BmF4K%2BXGQ%2BkMZATlCzzXsAwLZXQ1Lv9HSZOry1JCJO8sME8uvYOTShw9BhlCYsRSPItAAsqfoKu57BU6URy7xIkG4IOmKJdycMQQl%2BlB%2FpZnLBf4G30jaYBLoYx1UO0S%2BkaWPjgoVwLflPF%2BMTbBr0voK3Y0gW48FhyRxCVkCHrK%2FngNdXHN40Qk%2FM0OV%2BqPHc78Hk9cx1FCQ8hqMxCB1pYoz%2BTSHjjs%2BBgm4TwkevD7%2BSgnvB%2FPSp0Kp%2BCwJQOI1bCPZY0djBVOlBB0QTCxjkShJZfV8VEtXAKOe6RtE3ThuazCRB847ZBMUhc616laciwrUZaGdzTlOHGEAuQFiVEiAI21PeOjUcDbtzIIi7mKQHRN0IxLPEELphU7uEEzvAP8IY7cwDzEddijNd1X4jg1BNnYDiOZg%2FW7CHoImnGQcdgU5ZWk02XJFHSHwWU3wAuyD1lqI5PLwEtlPlKFncRDHAMn%2FuYjKvi4JlcEmbj0uNoXR8NUJd0x32ognf4rUSaLd3hyLFwiueJrnBjCOlyWKDXlmKshD6CcNBCJMcA8mCuSiFr6ugTMqdoiQQV94ngmV9KtioCi1Hk8pyX3xckzIT9Xovwcrj%2Fzq9BDXP6mSX5e1Y42%2FC6OrQv5mY%2BpE3TlRCmsX1OU%2BDFNqprkNRojyu14rC6Xuw5Ty43OvZPfD4THb5Buevq7RvuM6%2FuW8bvHhzKOCA0flxreH9qrHG1SSauaSFy8GFQf993RW8x%2FSUdvhr4ZqRy9Tzp6PcvytJLWyem%2B7uUsw2znOvlON9ex8pbWLeZ123vjr2cqR69y9OItMcdg0g2YHU9vRr8d%2B1ae3l1fpn6TA8Sr%2BOTzmMmNgaY6gS%2BFABhYwvc7WDzxhZWZtLLPuLh3fzA0%2FvWUQ5rbkfhj09UjtBwgjLvVmNZW2G7Ut2%2Bjv%2FS0NyQb09oK24369m34FY463pjWVrC3R5x8Wk95Wk88zZ%2BeSf0CefIT38Rsea1skmRurjmDqS8%2FFe6M8Vm47U%2BGE3jR9XzaB%2BJ6%2FN8HfOscLC2%2FYKcb4W%2FJTFpaXCHl4%2BiGdhBajKrHn0ann%2BJfiduIwT%2Fxczu6FgO19teoss%2FQd1pfY8wy%2BqXL9%2F8Qum9ZHbPUznlWp5OzNMIunVJezxk9q%2Bh7esn0i%2BpD6JlCh9uwIQoSVMV6Zr7M%2FllQ0cgeVNz96VsFFRVUVFAxBSraWtz%2F%2BUWg4lf62vBXxFdfxdornPgETjSy5EZUnz9%2BAluReiUd5uW8mzZZ8tFLgFa%2BsBNoIWU4NJWw75P%2BhBiksmk9nIKUa%2Bsdsbr%2BcjD%2FI5vx7xb%2BTWhE%2FHKWkUvOKvLjnKZAtgd0E21jskPcEWCL%2FN2KXtz0xb%2FCzob%2BfL6Sdh%2FfYQbQWU%2FhdMKfV9bTgEkiislp08%2FY8KjCSCe0JZX2vD3t%2By9KiH4TXDD1R8TPj36ihyxa%2BXyGopyvUEv5jEY30mzaO62g9cbAZNuAdvWep%2BXzfs4s5vGpYF%2FLFU3NyuU9v2cRQtLatvZJk3%2FrOobtyef1QscndZTzejpBs7am59oFu5sr6n7XbFsFwzaNj0QzeVu3C3lDyxWsDo2noPkEZEpdgqudnp3v5L2Opb5MrbD4N%2FO8VZZ%2F4Xk7HQDEwTB9mANu1L7rdNv%2F23sYC8%2FNC0CitTGMaSAx1X303k6dFB%2BNeZCc25Y36pik17RSvFtjkvnPLFAOTeeX8tuEk8oCont%2Fv03e0HVT13Pdtmlgb1%2FMtTuGntO0rp7Pax0j7yu%2FjfLbvIPfZtvipNiXzLhv3nqTkHH3zQvLfy1pPF57VPXxmiS8Di50gqoA%2FmYVwOq4anVctTquWh1XrY6rVsdVq%2BOq1XHV6rhqdVy1Oq5aHVetjqtWx1Wr46rVcdXquGp1XLU6rlodV62Oq872KSbJ46qL%2BeJXiAarzyr%2FTaxNHVet4tjfK469iW%2BmRzOzE8LO6Ce53yqEvStH7rVpZ%2BvahFDXvCjxLGontxPP4rUHixtaw8v7NgvOgnj%2FZUYeGWJn9NSA11HXtO2sMT%2BP%2F31mWV%2FiWDNds7bzw%2FQ0SGBY2cYEZnYwgTIiXzgr%2Bt2JYvVssoUElnqmlyeiWESUjqaRSJh2Xmt3SkbvSdiUjWT4vcYOu9XLVzXUP16e2%2F6xdtv6HLv9afa5mLTP%2BRT7bKTY54ybZ0uZZ2WelXlW5vl9zPMbO5L20jzvtrovr%2BQvvH8l%2F0HRDuv3W4nfT9Tzr2v3Y4X7OKhod%2B2%2BP%2B6Wp9PJgn56I7LIA080Hg9G4aj%2Bvbw%2F7bQBQem3Kfk3ZEX48yX%2Flv2GmOTFJf%2F8KJG5vYrcII%2FW2vR8joYN1DGKRhzq6KaekB3R5UYg1mP7ZDRT2O8DBgrqgAHjjUmwVwcMhEpCHTCgDhhQwbY9O2DgrVBecXcp%2Fpuf11R4KcA7iJ3NpD%2BL7%2BjX9klPHwD63hLghRr5eYAXGq7vdqZTMUMnALwCcr31SYt7CLneH3VkGHK9P95UkEtBLgW5vkzcy96Jzr5%2B3Gsd43o27mVnGbaEo8s8bNkj2VeKXcW9VNzrXTD1Xsa9PsM857%2B7eS59DfOcV%2BZZmWdlnpV5fh%2Fz%2FMYnee%2BheXaPzqnh0p8%2BhmdHbllgsmUvM7q781K4m5hlJWYkGnXWn2eKf%2BwL36uC538mP%2BgUOSZ45PfmT54yOINNHvcbHCLIWRms%2BszbetxaG3Z%2By1oX02o8sp1Dui9ZF8pYK7v0cXZJ4a2%2F9XNv26RsFINmNC3rEzbz6zOFw65n6QcO%2Fxue2P0VeYUn1ngi8dlwXSts7%2F73EE%2Fsy3fDFZ5QeELhieziiYiRyg6YKCowkQQTjclk9C5AYvc3xhWQWAOJMA1qU%2FJhHNhbUMLePyiRoe9KKyihoISCEnsKJaSJyg6MUJ%2FI3oIR51Niwfl7AAl7d02GAhIbIJGMcGhpQCL1HKtMA4kQ%2BiggoYCEAhIKSLwaSKyNVGagRKjavjGUuCBDM%2FAf26Nc%2BaF%2Fh28Rd3%2BkfYMxltMYQQDhF6IBBHLSlJchGMK8HW5%2FQzrsiUz6OLWrTtu77XO%2BYk5%2BnBodDsaDOVmI1C5PkDApia39z0X55D8RJCTe84o0zBdDJENBpBdBpGLBjEGkkl3Ywke6mQKQzGwDJEMBJAWQFEBSAOmfgzZptjjNuGUHQRnfHkE9gR5ec%2F7F7hPB3%2Fz8i2eOv0g5QWx9JMb6DIxIT1%2F%2BSAz7xUdihCeffrsjMfblyPPdw8%2BaNvvAUyHs73wkhvXG%2FoDtyasjMRRKVEdifERILGyAE4RJGGKDjfMoRAlb%2FqTKkigvPs%2BDcac6xC4FwxrA1WunknjZlq9pa1CvrQyemS9ySO0%2BqSPubjqkuR2JPzZdPUILzrDdbkxrK2w36tu30V962huSjWlthe1Gffs2%2FApHHW9MayvY2yNOPq2nPK0nnmZf3eRhTmJO4JNgPjiUsS0w38CPud%2FyWtk0C5FrzmBKDwjoMgas%2FbH1cR4yXrqeTwO4Pf4PrNSe3awhf%2BgZPIVgnE9mA9l9ZzKfT%2B6edB2G%2FkUPe87pdi24ROC6Ef6WzIRXtlnv0o%2FeYIlxHM5u2syud0s2NwftxczQDkINX%2FUwILhAxb8StxGDf6J%2FMgzOSgVqlbbjt4UU92Qh2%2B7JDJ338u7W3vctq2OW2jnP6nQIzxEC6ZTyeo5wZdH39JLpv%2FWxd8rafxuP5s6F2sYMUYSQHYedOp5lCyoe0HX55%2B3zp3Yfy6KCg6HxLdlx42uHQb%2BI8U2LDWY8eUqd5pI9O6Nig59tSZXX529xYMRGZQdLqLNkPhZLqNNmXno23JfEEuqwGYUlFJZQWOJLYgl10kx1nPQgVcd9fyYG%2Fm%2FAQR0r80LgoFkx4GCFZxZEM5St%2FUMO6lgZhRwUclDI4V%2BRw7MmKhtYQh00sx2NejMsoU6WeWk2Qbza6atgCXWujMISCksoLPGvWOJZE5UNLKFOmzl%2BGHuy%2FOyoPRKs8E8QIm8oCPEyCFEqxiCEbpT0bQyh7R2GEAygMITCEApDKAzxDxjiKdOUCegQarlvDB2eAAqvqI3Ov1tt9L%2FXGD8FG9bV0pEC6daPSPH0E9XSgh4vqVl%2BBdhAP32%2F2n3GwP1DGbJ89BwgbYNl9JJ9YNpGydL1Qt4qaAUjBm2KBeNAXrGLRcO04v2LkmvZ5YaV094S67aQT%2BAIwdlbHZWn0%2FYqcptEmLtmE39PSfu7ccXvp3%2BIEWzkbE35z8ZqGSrpVtWwCgHsL0J%2FDYTI6IEE%2BwkhdpfFZhNChAe3rA9rWQOIJw9ueTl8eMGRJ5IBnz%2FyxMzvHSQpGAmjHAYO%2FxZ12HnzoBRBL%2FEkknypdBABPqFH8Y0RiZ34IlJBVnrtAcL4SgWqCmEohLFXCCOj9aAfeeTRG4OsbanP8JFHodnOzpFH%2B4ktd2fYZhNbrt1Tf3mYn8Sk%2Bo%2BXHyb4lpg0ZNkXYNLC3mFS3SjEQakRHkr3DF7c7kkrJuCtkejpCXibLXCYodRlBQ4VOPxe4DCjibQfiY%2FeuC7p3%2FHRlwKHf4uM9xIcFnZ%2FQ2uvwKHxHDp8OdJ7wTHK%2BxfmLBj6gYhgSpdfDIIVi1ba1b%2F1Nxqmmez2RRjxb32K2%2B8xE8KYVZ9ieCSfgo0KNirY%2BMGwMRS%2BbwwbQ8uVHdj4ocgpcSiOjdMGxOfffiAzmUCCVn%2Fw2d6KXxgOZ4%2FL3%2FjorGjuDfrvcJSOyD5SKeg%2FnktBtxLH8hXDz%2B9GMtD38KOmYfbZl8AHX9F8qnT2vU9n%2FxYI6J9N298swLumq4cqMWuo7TOBSx6r%2Bz986sGdTxOa%2B%2F%2BhBnoh6ZEZjnb%2BH17TfPsO1nzcmeEvucDNmf%2Bf7c9GvAeW2Z0ar7DMU1impKdgmf2ryC98pQxthWUUllFY5nOwzIusXcy6ZQe8qET5J1DEa%2BJV1k5Akc14VeoXTgsfl5W0h7GqZHinpFsHm9BU3kokqr80OpUvJWGWHe%2FojaJTyfT98D17EJ2yvhBiU9GpPYSk3wLP7Ba%2BrEGFLxWdynReT8LJ8z8l4N7q%2BJEgx9o%2Fd5Tquon5edij92zT4MA%2F%2BLH5gOgg7G1Or4H28Nqj0X8iXqFB0lP0vr4jdTL0C31HifI6XSvZB9ufh9T1FPeRmW330VfKsP6Ktlq5j5T7aB%2Fg1lN2VIMVElYwYfSy4z7KaKL7Z8IiCwt27M%2B9m%2B2g5VEE0fwtQHoOEI0Gs%2Fnn4SF1uvUr8ZCeT0FDaR%2FZyjgaytDx1goNKTSk0NCeoqHnzWcKLhK2LzuwSB1%2BvQWLzAOOiRIx%2FUf%2FRyS9682xSFFXWORVeT2FMBochSLG3uX1FMPYo4IiCoooKKKgyGuhyJMmKzNAo%2FjGAamvADQ04U3DJ1HoH%2F%2BF68SZeA93Qje8PdowFNp42TdCrXwMbeTDjOEo2rD3D20YCm0otKHQhkIb%2F4g2dtut7EAOQ0GOdMTwiozh4pc5WnudI5yaMIwf50QcsttYka%2F7tY71I099R%2BPFR9WQPiju%2BuyHueuzH291jk1iNkWZA5j9TOGiOhtbZQqrTOHPyRQuZvRs7M%2F0ShjRsBa9GcpCzuN16SA%2FBzMa3%2BpDsjuKeeXjeJGPI58IqEj%2Be%2FbT5dnO7Sjmv5Ax%2FYq2Rrk4lItjH%2BDCDiOoRU1adpwdb3yQ71dAMgUsYvOe5uR%2FNAwpKBjyIhiyxhO7cEhaxU3GQy0FhUMUDlE4ROGQf8QhT5iw7MCON%2F54wleAHcW0Q3Ze5zqJnMyTcgzda3t1%2FXmbKN7%2BGCik6o9f5ZFZn6nyHBKyso2EVO2xQkIKCSkk9K9IKNWqaik2UotZuOwgJVWAvH0ui66lHK4sS6nCdf3PO4CSkiq8eeXHAfL5bVRS3Dv%2FTEkV3ihUolCJQiX%2FfCLKCy1YZmBIqPkUDInCEJ3DfYNx%2B92Bh6GAx%2BtO8jdTAkNph49kHHgYCngo4KGAhwIe%2Fww8nrJZ2YEahoIaSajBiya%2FHvUBwZeS%2BnDQq4IvxfADpxG0sX%2BfQCypzwYpsKHAhgIb%2Fwo2olYrO%2FBCfRAoxZNhpCUMfcxXCku7PyqkwMamWLUURxtpqR576Nv4St%2B8UXBDwQ0FNz7Lt%2FGUFcsO%2BMjoJ4Y%2BF3yYaS6pMCr2Nh%2FbSWkKk30%2BCOXsPghFoZyn8llTXCp7WGFc%2BkrHdSiQo0COAjmfBXJ2Wkt5enzEtmUH%2B6hDU57AEK84V620%2B8ASf9wtT6eTBf0akwYic95tz27YOutxmPH08WhiGO90fNm2%2BY%2FY97QzUsO2fzy%2BLKcn8EW%2BmDC7T5wsttWTrhWf6emJk9B%2BZOkYsVKGTj55jU7J6PEF6kS074ghvwoA%2BUxvQNiAbSmTMDRM%2Bf97mIgbQhMVaRLPOly6I4%2BYjZw8xnRCd%2B%2B3u89qtepn7eJz6z16aB3tlH28tn%2FBigzVpb7GXma0mkztvvd%2B960Qwd8igm1z9Ql7dQVL3h2WJM6BWwzmOB3uvD29hbL%2FMIiS1Q%2FYZgeihEVOUYiyh%2Bmb6kO12TYKCuzsPdj5KiZ15zx2263sxBW%2B17doQcLJZB659QTy4UIfUeP%2FAw%3D%3D%3C%2Fdiagram%3E%3C%2Fmxfile%3E)\)_
+​
+Each phase of the RAG architecture has been described below.
+### Ingestion from Data Sources
+Before the chatbot can start responding to a user’s query, we need to have our knowledge base in sync with its data source(s). Currently, we have a single Bedrock KB with a single data source - an S3 bucket containing the processed documents provided by users via the Admin Console.
+​
+[💬](#comment-9)The proposal is to continue having a single KB, but with multiple data sources. This is because we should have control over the vector ingestion configuration for our KB, resulting in consistent context retrieval from all data sources. i.e. [💬](#comment-10)we should not have different parsing and chunking strategies for different data sources.
+We can configure our data sources in the following manner:
+* **[💬](#comment-11)Internal S3 Data Sources:** In addition to the console registry data source, we can add additional data source(s) for the documents we generate via our service data collection strategy as separate S3 buckets. We can then continue using the `IngestKnowledgeBaseDocuments` API provided by Bedrock to sync specific documents in the S3 buckets with the KB.
+> **Note: **
+> For internal data sources, we’re still dependent on the
+> service data collection strategy [Quip doc ucebAONFNXVU: Digital Central Service Data Collection Strategy]
+> before we can finalize the low level details of how we will ingest data.* **External Data Sources:** In the future, if we want to integrate with external data sources, we can connect our KB to custom data sources [AWS docs: custom-data-source-connector]. To sync the KB, we can have a listener for notifications from external sources whenever a document’s content changes. The listener can then invoke the `IngestKnowledgeBaseDocuments` API to ingest CustomContent [AWS docs: API_agent_CustomContent]. This will let us ingest content in the form of external S3 resources (provided we have permissions) and inline content.
+> **Note: **
+> Ingesting inline content could be relevant if we ingest resources vended via
+> MCP servers [Quip doc c1GxANM1bn4B: Digital Central Chatbot Implementation Strategy Work in Progress]
+> . MCP servers can make
+> resources [Quip doc c1GxANM1bn4B: Digital Central Chatbot Implementation Strategy Work in Progress]
+> discoverable in addition to tools. Clients can subscribe to notifications related to resources - i.e. when resources are updated, or the resource list changed - and read content via the
+> `resources/read`
+> endpoint if a resource is updated, in order to ingest the latest content into the KB. With that said, ingesting resources via MCP servers would not be viable in the short-term.### Supporting Request Metadata and Experimentation
+Whenever a user makes a `query` to _Parker_, we should send metadata about the user’s session as well. The idea behind this is for _Parker_ to provide contextual and curated user experiences. For instance:
+* If we share a user’s weblab treatments at a given time to _Parker_, we will be able to provide selective experiences to the user. We can experiment with new tools and functionalities being integrated with the chatbot, knowledge bases with different vector ingestion configuration, different inference configurations provided to the FM etc. Then, using the feedback mechanism, we can [💬](#comment-12)analyze the impact these changes have on the user experience in an objective manner, and iteratively improve _Parker._
+* If we share context around the application the user is currently on in Digital Central, we can provide additional context to the FM to generate responses relevant to the page a user is viewing.
+We can include additional metadata as more use cases are identified for_ Parker_.
+### Support Tools via Function Calling
+In addition to answering a user’s `query`, we want _Parker_ to perform actions on the user’s behalf as well. These actions can be executable backend actions or UX actions that add to the user’s guided experience within Digital Central.
+To have _Parker_ take actions, we need to leverage function calling [AWS docs: tool-use] within our RAG architecture. It’s a bit of a misnomer, but essentially we provide `ToolConfiguration` [AWS docs: API_runtime_ToolConfiguration] in addition to the `context` retrieved from our knowledge base while calling Bedrock’s `ConverseStream` API. This tool configuration will contain the specification for all the tools/functionalities we support via _Parker_. For each tool, we specify the tool name, description of the capability, and the input schema. This will provide the FM with enough context to check if any of the specified tools can be used by it to respond to a user’s `query`, in case it can’t respond on the basis of the retrieved `context` alone. The FM doesn’t actually execute the function though, rather it returns the input request on the basis of the `query` and the `inputSchema` provided in the tool specification. The lambda handler can then invoke the corresponding tool with the request, after relaying the FM’s intermediate response.
+Once the response has been retrieved from the tool, the handler should construct a `user` message that includes a `toolResult` content block. This results in the final `assistant` message from the FM, to be streamed back to the frontend.
+​
+An example conversation would look as follows:
+
+```
+user:      what is the status of the Banyan launch for the MX marketplace?  
+assistant: I'll help you check the launch summary for Banyan in the MX marketplace.  
+(Lambda triggers the tool invocation, and receives a response)  
+[💬](#comment-13)user:      (backend generated message with JSON content from toolResult, mimicking a user message. This data is not streamed to the frontend)  
+assistant: The Banyan launch is currently ongoing, with the tasks X, Y and Z in progress.
+```
+To vend these tools to the chatbot, we could set up an [Model Context Protocol \(MCP\)](https://modelcontextprotocol.io/introduction#general-architecture) server for Digital Central capabilities. The server will enable us to dynamically discover the tools available to Parker, via the `tools/list` endpoint. This configuration schema would be identical to the `ToolConfiguration` schema expected by Bedrock’s `Converse` APIs. Based on the response from the FM, we can invoke the chosen tool via the MCP server’s `tools/call` endpoint.
+​
+> **Note: **
+> The scope of this server should be to vend tools associated with the applications onboarded to Digital Central. The server can be built in a federated manner where teams can integrate their APIs with the server and make them available to
+> _Parker_
+> while having ownership over said APIs. We can have a separate LLD and POC for this.​
+The proposed architecture above  [Quip doc c1GxANM1bn4B: Digital Central Chatbot Implementation Strategy Work in Progress]illustrates the sequence of operations involved in a turn with function calling. The diagram below illustrates the the example conversation above as a sequence diagram.
+[image: MultiTurnChatWithFC.png]_**Fig 3:** Sequence diagram a sample conversation using function calling \([source]([internal link removed: design-inspector](Macintosh%3B%20Intel%20Mac%20OS%20X%2010_15_7)%20AppleWebKit%2F537.36%20(KHTML%2C%20like%20Gecko)%20Chrome%2F136.0.0.0%20Safari%2F537.36%22%20etag%3D%22RRVX2MqBjmkAkTJZu9Y8%22%3E%3Cdiagram%20id%3D%22Rln0IOCqnHKm26-6Bkywh%22%20name%3D%22Page-1%22%3E7V1ZV%2FJK0%2F01ru8KV0YCl0wqvgZFQR%2B8ywSEKRwSZPj1X3VnIJOoiJBoeY6PpNLpdFdX1950VyoXfG26vl4o86Fs6cbkgmP09QVfv%2BA4nmGL8IdINq6kxJddwWBh6q6I3QmezK3hCRlPujR1w44UdCxr4pjzqFCzZjNDcyIyZbGwVtFifWsSvetcGRgJwZOmTJLSF1N3hl4vRGYnvzHMwdC%2FM8t4Z6aKX9gT2ENFt1YhEd%2B44GsLy3LcT9N1zZgQ5fl68a6bGWuHnGnqz8pk6TVLKAU1PBq2tVxoRt2wtYU5d6wFXLTwhG7p5WJ2wVfWBdCkOZgVzJk9B11BQb7yxsI%2FA2Nm6gWGvX0uVXv%2FOszDI1dsXP%2FjK8%2FXr%2BJjSyr4XTAWpjIxt4pjWrPCm7Gw4a97izeviOLpe5HSKq%2FBT8ZUmTmmVlccpWbNHMWcGYvP1O5e7SzM2eDOdIyFMnEH3jFmTkRl84U1NxaOZ3JDxyHGUrngruB%2FKG5NrMHm0ja05cJ0NpfKVNlas0vdeIPTfWs502kL4EA3lcFCmRbeTHsZtAzkCseJYlksFjRe7xcEjdMKqlAqwyEj9YslRdXKEm3Jldvm5mMzMSZfalVi4LgrzZrOrRn03IaDkqCUGFXsF8SiwBUEhZUKZbEkFgy1r6tFsS%2BohnZc1dgb2zGmhSmZ8DAeIGEEkS%2BLZakgwCQvCP2iWCgxZaagGEWpX9Z5oyyUw0qBD%2BmW4J9NMWz%2FlDdX0udNMGUXUbs42WxhczJbWJwtf262WOqIwCTHTBQVoJr264IrTsAkqip8GJAPvqAPd6FGMyG1QdHif0vLLcCX6U9Y5F77oCzG1EC7Tb8aqg1SU7R2ECfuqJtvKcUiUjq1wIg1c9LZzD37mCjQ47l70vcD1qi6ebivmuWSrNdu%2Fnuq8Y%2FcyJ2cUcdhOxsf7gOQZkhjFHto6N7B0JkSdYEDqNrOwhobNU8rM7ArEFJ9Pli26bjzUANjI8NThakJg6ZM7mIFVMtxrGmoQGUCVgsnSEf4quIdBfVA02hvp%2BsBoVqXyna5MC69jsNYmZNJLRgoXqqT%2FwKFkXsY63f9oyda6P3uHGrXjagrVWzbcIiyn8Nuhg9p8tqwpoaz2EBh7y5gzp6T82ZP0Ttc7WhU2RMNQwyqGHONg6Dm3WQ4hRPfYz05cO2PkxnTvK%2F9N7v535QrForV8WY1PI27Z0RNE3lWK%2BicwBaEssaDKejg83VekiRNFLhiH939B%2B7%2Bx5Ui9EW2XGb7hT6vFUEpAihFZRiYEbxYZBS1zPWF95QStGG1Wl2u%2BEtrQbrIUji4YkgnYPqDLynYGzDqdWEGN%2BQd4quP2cOIxqlLLIBjXmoOuEXSDlUwDEUrFRjBEAuCAQNeKpaJGYrFvloWJFVSf7SDe%2BdnBCW%2F0giOIW71igFHdEVboA3Bi8DtXTz%2F7P33eresEcJjcR%2FSfJf%2BnIYK1YaKAygPl90oM31CxvuEhGiq6spnCBG3lxDNLZM4DPgsVuF%2FsL2a%2ByvC2RqRXHJiijBNJiWFbLIY%2FGHT7hAXpsmkpJBNFiNHfqujwjSZJCZbHL%2BaTbmajV0tEjZmLR1ABOCO%2FmoVoZaEcZkwNUP07UoqNRghdK5uLuAClwfMrAVhUHHKV2fEGisl%2BCmc6dOfOKM9FjENMWNi1d4aHsv5x54xkVsqFI3goG%2BuSTuSpHZlc8yljwpNjTSoCofup1gxz8bPyHFF7kOOW8wdx%2BVywnH3tj5rGPbjhM4ocizLs2xBV3iO8J1SQVE5tsAwOlssMipXNI68OpoBlptrDphCD87ABHP0TfGHeGBiATndsfAeyuw2YY5KFquGvrC0MVz2v%2BpP8sTwUheFXnNKt8AOpgNxSKf1VXwp40vgMxgEoHXFPQT%2F8QZmXF0DeeBqDzct7nVTFdSX9VLbMqZy88hodevtjtd5fSPy8kZ806bamzyqrORaeatPNbN5M3TUa3F7Pxvayou4eHi6tfSbx9W9WXqDq%2Fi7mba9m5Y3r5vS%2Br4zFu94t1zTrPLKyyOj1Bnzvl5dGbXmQLl%2Bnr9yQ%2BbhqSnIN1UBynDKyzPfnpYFkK2a9crg3v2F%2B75OtFlrrnJCuTlqLOUn8GLVW7Ml9Dr2oFmrDB5uHuf69XryMJ6MoJTT%2Fnc7Uq4nzOtLi9H%2F3U7utj3mjrna9Lhhv%2F3CwrwtL%2B%2B6t5PXm9u3Huf0W6N26Y736jB7I%2BO6IZF6m%2FX1rHk9GUNPb3scuYbWAeWeR%2FrN8%2Bb1qcS1auWqNm1Z%2F5grp%2Fdv%2FqaabO315XGjcq3FP7gv9Gyrw30UrltuTsU3ddqFHrUYbVpevD6xgWagV4PX6cRW4bMK7Xv1j2vsRn%2BBdj3dTvTp81LlHsfNkTBt8sPh%2FaZC%2B091cK0NlJd2ufmeDrq3N64e2CHpA7TD6Vw%2FD7WpCJ9hdK9f5%2Br1qtw05ZXcbQj3jbYZ0UXo9%2BHmdtLj2%2B79JuTz41Cd6jZps0H6AiNsdNy%2FOjcZ69cDGLnBCnRhvb5MZspN2zsuxUbS1frq7XX7cQ%2B73PNGn05G%2FiioL1dF2vPp8xi0O1JYIocW3NwO1VlrqvK3DmgRNH%2B11Lj1UL%2FuWnKnuZTrYOPwe1errGVTWHnHc2jtVHlZ22CPo8fx6zX5TdO8Zymr3r9Hq3lN2sewsrnatExBhHkg3HcaQrMhs3JNgM%2BaLY96SzI%2F7uvj9X2tAnJadi3Xm27Zend1V28ydyMo0xmIcmcwaG%2BpbHs3GoitkStrdSpLqIMH%2BSZcttVpwj2aoXtU662OvJQ7lW2ybBvKyqQezm9Pi7SnFm17K9lGaEtjJW9i%2Fax3N3APLnyPTorsxay2wLdAmxrQJlLXeNXa%2BuUbUHbAtZ5WLB2Pjuy1Y7WRNwIL92RaG0Fo1bWd3BRABnJoYwtknnxN%2BgHX266uNMbTh3z%2FROtg5FHXLyve1WXhbtTdtupBO2AMuiy0Ywv1CPJ2Vy%2B0g2nVu7a8JXrt8X69UKfY6oxBDmMMY%2BjLwR625Bo50OmK6ITcj9%2FpabBswTi4Yw%2F9D%2FShLaH9jDv%2Bja0clG9SW5JHGhe6D9EF29oG9xHu6g0RrmN31zUY1w7C96Yy0Ht7Kwf3HUN7BizIyfWgq6DsCq5dE70Qm251ejt9P6029zUYg51e1%2FdPAuiB6IqMQXfXVhh%2FGKu0%2BrlkW6hsEx2f5tobH6gvPD7yRn4ix7IN5Zbg3VnPtkE3tCzU69kUqbPe4KP2SmWrmGz1jgyubXNRmxmzYF8boht51A7ZFy273l0%2FtqEtMFZuW%2BQn0AnMx9aTwLU6WkQGNhyezyDrpcrATpn7TmV3bTDHiJ%2BDcvS3QdoOdtFetrbNVVQmb2N6J8cC6JiRydzy5787t8CmunarLsfGdQBj3YW6e2xYBmNNbFUIj3%2Fa%2FCe%2BAewd6tBiPozIxsSPbbzxZMC2wCfJVB7yqcx9bbWFc2EfRnyD639jZVsmLRvybW2wNZmP%2Bl8q4yL%2Bt97z%2FK%2FMRnxq3e1%2FpO31sed%2FY2Vpn3oR%2Fwt4sCV%2BZNf2VVJ2ZQ06nTbYXzveTiITqW%2F22unpbOvKd2VhjG3SrnA7vbbwybI92%2BuDr%2Fst6I2JtlN2ZVTPnk%2FwdUZ8c3g8iK%2Btt9lo22XRw5RYWdqnmO4r0J6IfcgpMqXZYGBsV2EdrUk7QRaubw3tEb12spGy9fYa7HNXJ8wT0PHGa2e8LOg4NJZQFuaGHdYRzMk6kYXtTX6q0Lklu%2FJQWZA%2FrcRk2107jpUlfQqPu9unsD7oHE%2FK3PlGsKQSn28w3qT%2FzVXMvsFvD0TXHzf5sBzKb1ycCvtJeZUuawhRGblXVAa6pj4edE38dtgmNm7ZboBrLYKHnbhNEFmD%2BCd%2BNxdl4veovAU%2BPfADVH8D1vNDZDzZuK6gPSyxB8DXbWiMwa9ViH%2BIlIW6bTk29jDnyLVMvCz4OuL3QZdyMJ5giwm7BVmsjYSzEL%2FdWBNskeu7%2BRHrt%2BzKehH9ACanyxLtpjIW5ovfvg3YHw%2F8icihD1pYvqX4tBFWrTgWbQmOw1%2FguF7f1xSva1AWxuqO2BzYKPgZgYxrk3IXjQH%2B6ZAyBMOgjwTHVi3g65RbkHsB5wCf696r03A5E%2BVSGtikzO7GjxwPBCrfNphgrKiue4yH46BXLT5vgdsB5kU5HOFBK8KNZTKfd%2FwD5A2RcjGii7pvs6BD%2BP4KfMS3OTIv1tE5UKGcMuKTa5R%2FbmHO%2BfVAH8Zg%2FzJwDeJnPR9N8LgOXGHbhnEPc1LAt1qEE%2FJJ3ID%2Bkvm77XqctQLnoT%2B1FWCpAP7M4zGBXtsC4aghngDj1BbB%2FwMfA0448jm7TMaIcnni01s%2Bl6flBxtfvpvXhFN1Y7hA%2FE9j5dUdLTtqrokfpvIAv4lcXvvloV8B5%2FZtE%2Fwd6LgtBDoejYlPIHMbfNpgLQe4V6FlYY77YwacF%2FA4wi0ID47zDYLXqTKwZcKjAlvZQhs3RM%2BET937bSVjSzEPeHHQlnYc3%2BpURubMqMIGuEz9SJvyrRDPARuIt1tmwGY2cr0XLwt4RDgHOdcN%2BdsE19jE2wg%2BhvrWFuGWxF79ez%2FF%2B010Q%2B0ywh88GRN8t3O%2FkxH%2FH%2BU%2FlD%2FIfBJTUmWbGM6Q7xEwT5oxrIA2j2i9YH8DJtRPmGdN2rYW%2BZ7pz%2FN6m3Hv11zteEk7yVvrZNwiY8QEY1SP6p3YQWyM2GCMomXJGgMTHSPyPTvOW6kM%2BqOJ%2Flz17IVzuX6ct8qxtmuez46X7YGuBp4Pagg%2Bdydy8L%2BiK2%2BLu%2B%2BcbbJ2AfXDd4BtuH7A4hFgV11eEzva1SNT%2F3xHxi9yX9n9HhnHqzTZqBsb34CfxPwL8WWgQ%2FjOBjbGy7u1jBW1bfc7bXyNI8ZTugy1AzNRlnxvdW0k4PyAV6N2jGv16JpNwCvoOow77lFeRsed4GX0%2B0FcdmWZ3srlNVnDuus0zLu0NbVaeRZd8QytvW1Xbxr%2FOnsYRDedz7b7y30c4Zi%2F3V8%2BO7u%2FP7Fn6gXK2EfaazPtutGHTunVyPD9%2BG4vp5R5jpH6hT4ragVBZPsFRTL6BaPP91VG0PVy6d3wvXPt9h6wmc%2F%2F0s38XO9bR3cqccv6FFvWPx6rKNce4JInY%2FF20jBF27vhx2GKwt4wxQ83r0N84bPPW6Q95RELuWOYauOKe%2FfhDK9356MoLCdEGAqJRowxFDGFobBilhmKkB2GcgCkHRmWMwNp%2BBQGPoWRNyYTBT1kMtkNvhN%2FNvjuKqQxxktigSF4GIKHIXgYgocheBiChyF4GIKHIXgYgocheBiChyF4GIKHIXgYgocheBiChyF4GIKHIXgYgocheGcKwRN%2BYQSemJ39bYzA%2BzsReDnai%2Fzbu9Zpm5Vn2Lve67yyFt7ys3F4qaFt4P3Bx2oFbajMZv4Y7d%2FlLu6NcTNmeoW80WAXjRakc2P3JSiGkdXoTwDUhp546UECph1lMTA%2Bky3yKHj%2BQUCaL1sYE7CANyN2oySKe3d4INkLQ3RBErkoXyjFkNQ1Au%2Bynfkkawqu9Gri2VhNrv4SNVF7Cjp%2BZqZRzA7TOMDVFLPpatLA6WezUR9LA0kgLLKSaoC7KGh9FliGwrBAckS9UGINnVcEiRN57pTAXBRZUSpyTEESVGiPxBiAyWW9oJbVvlhUi5oq%2FCwwY5jkL6aVPxTi9rOcQcoQZ8gTFRDKbATAJe5QKgA1XfKCJBDPJLFsSeIjFbPxivPADKScMIMceRfERsTGT%2FFaKZu8NpfouHtNHqLjV9CRlY6FjlDTr0PHEqIjoiOi41nQsYToeDR0LCM6HoaORwPHGDZy5fyDYxnBEcERwfEs4FhGcDwaOLI7P4Lo%2BAV0ZIUoiB2MjlDRJSty4A15iSuVWE6K1FvOITb6m8QIjgiOCI4nBkd%2F8v1pdPxeuq6pYds0c8Qn4HP%2Fi9ZT8nG9m%2FUikZorPQ2Gi7MvHshxacjLMCXmiknm8QpekPn%2B%2B9%2FjGb5My5YuTTA7%2B9LXClQ7Mec3F2eOiS7HgqJZP1QphP%2BgiiQByHZYtP%2BlO%2FPYub%2F5WfM%2BiC6Y%2BOsHWFO2Q6hzRG9%2FKTsIY9hfYQfnYwSx11QLXAojEPLHCH55rnJEjJMiBjKhXxzbewhjz2j2%2BTMwgkNyaiYSdL4MFVKJCVOBcYYGvdNypg0p9CvOksj7FD2qymyjkKfbgjoWQSWGSsovVbdroEFymUkfhft3wV%2FtS9B5Ec%2FlmcpiAJydT1GY%2FRnJaTWRfQDwLDDoKi1AOMOcLFVTXBKrF2KdUJmlAwRna3gX%2BMxmYvSd93nNXNHAsjvkoF4QzkozeDG68FD%2B5MIDn22ake%2BE4%2By7tOCXLzwgY0LGlDXGdAAGfox4XxlhTFyej%2BADcS%2B5CAUfaBPAalP7IOTAI2m%2FNOSgIDGlCPPg4k9jf%2BFhLmZ%2FTbkIM8hQCplDGEtGk0hgpAHiOeLgaXHw0ylREAdhgvN8DL2Eo%2BEgX76MvRUsF0iYlxQnOXIkCIMIg5%2FjcRnN0HNSJDziW6pqQ8UhDVYV2zjhOzr1zUwBw1E%2Fhdf705FEl7yr4Btr7q8IZ2tEcsmJKcI0mZQUssli8IdNu0NcmCaTkkI2WYwc%2Ba2OCtNkkphscfxqNuVqNnY13S%2Bwlg7MZuA3QKeCV30RqmLCzAyxHqEucVd86FzdXMAFLkjNrAWhJvGgB%2FgRquU0DhWEQ0QiIA59d1k8eiPE3ohhP3nbIZx%2F7BkTk%2Fbes8RbWFc2x1z6jrypkQaRbRj3U6xYYOZn3EHhi1HW9Svy2bJ5SSazv%2FlZQ7EfZyl9jimpmqIWpLIONEHTBSAHEl8o98nDN5LUF%2FQj75BnIHAz61suew04ShBwW%2BD3LYdgPptDF0aO9cg%2B1PTr8tmwmNAGV0lwleRMqySY0eaIAPnplDa4X0CTs8VW%2BQ%2FOh57YL4jXlAscxNw1iIOIg2fCQUxeczwc5D6dvAZxEC4Qo%2BDFfyMX%2BAc15QEG%2FTYjDCIMIgyeGAb9yYcweAwY3J%2BEBmHwA%2FSKbyx%2BPrHpBxXlAgbzknAGYRBh8NfBYEbTJeUTBjmEwa%2BsisaypTDH%2BjaYqCkXMOgbIsIgwiDC4IlhkEMYPB4M7k86hjD4AXodvDkYfywJasrjw0RchvKNIRIiEv4tJMRsXEfNxtX8P4p%2FQ2MyJ47ZWpIah4Y2vkhmJllOpwpFnmQ%2BrliyEpqWxL1c%2Fgf%2FwHVjw5lPFM24PF1qLg5Tc8VTc7HR1FyCj8gfZQDNdmouLkOpudDRYyLtHyAw2X7iJEdMc28%2FDkLDL2HfV0boSE%2Fj7PeZf5pIHW1JAfN0fWtJQTx0SaFY%2BqCmXCwo5CVPV47cPC4o%2FEWeeQgOZjTLXD5xEPN0fQcHxYPfkSnGK4o1JhcwiEm6EAYRBs8Eg5ik64gwuD%2F9FcLgfvAqxqo4ONBKzGW8cV7yJCEMIgz%2BOhjMaJavfMLgp9MUIQymoFfx4IBj9oOKcgGDmIwIYRBh8EwwiMmIjgiDmIzoG4%2FdFI%2F27oJETbmAQcxFhDCIMHgmGMRcRN99a4D%2F2vtP4CS%2FP1lRCBI%2FTDKfSCf%2FTmQuhdYXD9e4NLBlmBJzxSTz4gfZ7%2B2holPwZuKp8ONp6E3Lli5NMDv70tfKOUOBuRg6%2Bvj9UShwtrPM%2B4HKWcBLjHrNfdQrIukvfhXeAYzAdy%2FICI7z%2BFGHxkkHsdNBdDV9M7I1G1jUQmsUlhxyggZWx58%2BchR7TC745xbtEec%2B0%2BHf1wsvHhvGawCz2D7h00f8%2FqRT%2BPQRV0x5r00Onz7y3ynwJyhHHvEKeVjuedifoByHgOGXoO8rA%2FSjDx%2F5LvNP06hj7S%2Fw3F6igfsLH2wLHJzPJP7wUaKmPGww8L4lZoC9%2FBYvjxsMf5FmHoKDHOLg8XAQ83p9Bwe%2F8y68RE15zOvFY14vREJEwjMhIeb1OurCentpeKm64BwjG44CqlFOuPqNubdiq9%2FF2Ev22HJy9Tt4bWwY8OO4nLHV7wzl3jrE72Q0DQ6uWed%2BzRqpwVepwXugdYZ16xxx7LxSlCvDodsb0GDi0L3upyQXvTFtaPPmhORlfzqvP0hehPgbghkpSV74%2FG3dZyjzFsIFbt3%2FRhr0W2B2bz%2FewbIAuc7AYPZ7vKx938kriXkEMDONN8Mde5dgnIym7M%2B29gdpCl%2BKRhhyKRGGLJu%2FNZYMZUZDmoI0BWlKTmlKGlplh5pgCrofWV%2FxT5jB4xKWNSFOZQLsNMRMzBS28tMMZn%2BiPGQw5AHUJINh8sdgMpTUDhkMMhhkMDllMD6oRTEsOxwG8wcelcM8LMCHOMGWYEBavePohmEHbMIt1DcHJyQx%2B9McIonheCFJYlIf9Mw4iclQSkIkMUhikMTklMR8B9WyQ3UwR%2BRx38RLUlVNDVCDQ9bnoJXgd2wjbgdd2zghtdmfuhKpDceXUqhNDneYMpRmEqkNUhukNjmlNl9BsexQGczzeRoqcyreIuxPJfoHeUtRjPIWgU%2FZV0p73DjbvMVfRELegrwFeQvyluPzlsyQFN%2FVIUk5DknpznV3rLP3%2FJGAqUM%2FeP5IEIpJ%2BpK%2F1KECpg5F%2BoL0BenLd%2BnLe2CWvQeQfJeHNOZYay1v1pgsrShTgtkz1Z6HiiVifgHkJ%2B%2FE%2FEYq6FMQpNnWmSdjAn0AGPeX707GgzjkQfu3n8SU8GAu7TnsjC%2FjcMiDkAchD0Ie9O1lHIKGYbDbC2TZYUUcsqKjvlfG3WaE1i0nJ3wiW9ifghYJCyemhAKX8sdXMpQqFvkK8hXkKznlKzGcyg4fwXS8P%2Fwc09tleHkuGh11ctqCyXo%2Foi1pYb45XGfJULJe5C3IW5C35JS3HIZn2aE3Gc36nVd6c2XOFG%2BgTx3pi6l6P6AuRS5JXXKYQUbAVL1IXZC6IHX5dgaZBFZlh5Zgct4fpiVnex%2BSgLl6408k%2Bbl5fZ6SlqtXyh9PwVy9yFOQpyBPOT5PycJ7kfY7PSQuv%2F%2FZJEzZ%2B8GzSUV%2FASbnzyZhyl4kMkhkkMj8oWeT%2Flb2XqJCy3JCRa%2FJFJGJSwLh%2FwM%3D%3C%2Fdiagram%3E%3C%2Fmxfile%3E)\)_
+​
+For more technical information on function calling, refer to Appendix 2: Proof-of-concept for Tools usage with Bedrock’s ConverseStream API [Quip doc c1GxANM1bn4B].
+### Updating the Conversation History Store and Context Window
+The conversation history store - `ChatDatabase` - needs to be updated to store information in a more granular manner. Currently, we simply store the textual content of `user` and `assistant` messages, along with some metadata associated with them. But with function calling, we would need to store textual and JSON content for messages, to support `user` messages with `toolResult` content blocks, as well as additional metadata fields such as:
+* `finishReason` to tag turns terminated due to Tool use and guardrail intervention.
+* Latency for `user` messages, due to:
+ * Tool invocation latency for turns when tool use is warranted.
+ * Query normalization latency.
+* With changes to the granularity of `ChatDatabase` records, we would also need to update the parameters for our context window, i.e. we would need more comprehensive logic for the number of turns in a conversation to be included in the RAG `context`, and for fetching the corresponding textual messages from the DDB table.
+## Limitations
+Although having a DC-specific MCP server, containing bespoke tools, makes sense in the long-term, there are some limitations in supporting it currently.
+### MCP Server Type
+MCP servers can be built in two ways - local servers, and remote servers - with [transports](https://modelcontextprotocol.io/specification/2024-11-05/basic/transports) defined for each server type.
+**Local MCP Servers**, as the name suggests, are run in a user’s local environment using the `stdio` transport (standard input, standard output). In `stdio`, the client launches the MCP server as a subprocess. This works well for most internal Amazon use cases, as you can run the server locally using any available MCP client. But for _Parker’s_ use case, we need a server running in production, so that _Parker_ can make calls to its tools in real time.
+​
+**Remote MCP Servers** are hosted servers, and use the Server-Sent Events (SSE) transport to relay information to the client. Theoretically, this is the solution we require for our use case. But, there are practical limitations to this currently, as described in subsequent sections.
+### Hosting and MCP Transports
+At the protocol level, currently only SSE is supported as a transport for remote servers. SSE is a protocol that enables one-way streaming of updates from server to client over HTTP. This requires MCP clients to maintain a long-lived connection with the server, which can be a limitation because the server will send events to the client continuously, even if the client is idle, as long as the connection is maintained. As a potential move away from SSE, as of March 26th, the MCP specifications now support [streamable HTTP](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports#streamable-http). But support for [💬](#comment-14)streamable HTTP via MCP SDKs is still a work in progress, and not mature.
+​
+This restricts how we can host our remote MCP server. [💬](#comment-15)MCP servers on Lambdas as a concept is still being explored, and will not be ready until there is enough support for streamable HTTP. As a result, the current option being considered by teams is to use [💬](#comment-16)Fargate + Coral RPC as the preferred solution for hosting. (Example, QDeveloper Maestro. [Quip doc F0FbA9arDiEh: Threat Model for QDeveloperMaestro])  
+The broader AWS community also has [blog posts](https://community.aws/content/2v8AETAkyvPp9RVKC4YChncaEbs/running-mcp-based-agents-clients-servers-on-aws) around using ECS and other AWS resources to host remote MCP servers.
+​
+There are other alternate approaches being explored for hosting remote MCP servers - such as MCP Gateway [Quip doc 6V5MAEYXa5Nt: MCP Gateway API Gateway for LLMs and Agents], a managed AWS service for hosted MCP servers akin to API Gateway. But that initiative doesn’t have a concrete ETA, and there are inherent problems with the approach it takes, as I’ve summarized in Appendix 4: MCP Landscape within Amazon [Quip doc c1GxANM1bn4B].
+### Authentication and Authorization
+The main limitation to hosting remote MCP servers currently is authorization.
+​
+The Model Context Protocol provides [authorization capabilities ](https://modelcontextprotocol.io/specification/2025-03-26/basic/authorization)at the transport level, but has different recommendations based on the type of MCP server you’re building. For local MCP servers, the recommendation is to not use the specified auth capabilities, but defer to the user’s local credentials. Whereas for remote MCP servers, we must have an OAuth-based auth implementation.
+​
+As a result, the general trend within Amazon has been towards building local MCP servers, using local Midway credentials, or personal access tokens for Quip. Creating a credential delegation and management system for remote MCP servers is a non-trivial, security problem, and there currently isn’t any guidance on how to approach authN and authZ for remote MCP servers. Without having a thorough solution for this problem, any remote MCP server we build will run into issues during a security review.
+​
+With that said, there are efforts underway within Amazon to address this:
+* Teams within AWS are exploring solutions leveraging SigV4, FAS etc.
+* For SDO, MCP Servers have a better path with CloudAuth, which provides interoperability with SDO services. CloudAuth is based on OAuth, which is the MCP authentication specification. The CloudAuth team is working on a guidance to be shared by 5/30 [wiki: Dev.CDO / UnifiedAuth / Fabric / Securing_AI_Workflows_in_SDO_Using_CloudAuth].
+For more information, refer to Remote MCP Servers [Quip doc c1GxANM1bn4B] and Appendix 4: MCP Landscape within Amazon [Quip doc c1GxANM1bn4B].
+## Proposed Short-term Solution
+Given the current limitations to creating our own remote MCP server, and the fact that _Parker’s_ P0 requirements only include tools [💬](#comment-17)leveraging two `LADMS` APIs (`GetLaunchSummary` and `GetBusinessLaunches`), the effort and risk involved in creating the server right now would not be justified by the ROI.
+​
+Instead, the recommendation is to implement the Launch Acceleration tools within `DigitalCentralGenAIAssistant`, and have the chatbot handler invoke the `LADMS` APIs directly. The tools should be implemented in a manner adhering to the `ToolConfiguration` schema expected by Bedrock’s `Converse` APIs. This would make it easy to replace the short-term solution with an MCP server later on.
+​
+In the meantime, we will monitor the guidance coming from teams such as CloudAuth, MCP Gateway etc on hosting and auth mechanisms. Once we have enough information, and precedence with other SDO teams building remote MCP servers, we can do a proof-of-concept for our use case. Additional potential tools being added to _Parker’s _capabilities would help us prioritize this.
+​
+The short-term architecture would look as follows:
+[image: ChatbotImplShortTermArch.png]_**Fig 4:** Proposed Short-term Architecture for the Digital Central Chatbot Implementation \([source]([internal link removed: design-inspector](Macintosh%3B%20Intel%20Mac%20OS%20X%2010_15_7)%20AppleWebKit%2F537.36%20(KHTML%2C%20like%20Gecko)%20Chrome%2F133.0.0.0%20Safari%2F537.36%22%20etag%3D%22c00Sa4MNZ7GC-4DtjuFk%22%3E%3Cdiagram%20id%3D%22utMq2h2pFgd4H7FCkD3TF%22%20name%3D%22Page-1%22%3E7X1rV%2BLOsvenmbX2foErd%2BAlGnQyY3BQGAff7BVCiFwED6CQfPpTVd2B3EDGUQnaZz%2Fz%2FE2T7nRXV1f9ui7d39Szh9XFzHm8t6c9b%2FxNkXqrb6r5TVGUqqrBf7AkYCWyrBqsxJ8NerxsU3AzCD1eKPHSp0HPmydeXEyn48XgMVnoTicTz10kypzZbLpMvtafjpNffXR8L1Nw4zrjbOntoLe4Z6UVXdqUf%2FcG%2Fn30ZVnivzw40cu8YH7v9KbLWJFa%2F6aezabTBfvrYXXmjZF6EV14vYm3WuAvVu%2B3M36KuiXr6yauvfn0aeZ6pjd3Z4PHxXQGtWa8kL3%2BNJt8U2urEpBy4E9Kg8n8EYgFL6q1Zxn%2BP9%2BbDHolSf7R0PWKYapK4%2FRXR%2F7RNE%2FvbuumYpeiMXizgTMehM5iMJ2Unr3ZHP7LPvHMX3E4wWc5veIdvvEenMli4JrOwjmbThbOYOLN9mmd1V7MBhP%2FcrDwZs6YzfzCmywSNHucTR%2B92YIz3f1igdxS%2B6acw%2F%2BD16fjqR%2BczD33aTZYBCfOgxNOJyc97xl%2B7k%2BfJj3qATz0Bo4%2Fcx5Kz4P507pnUO4oiq5XdaPkqr1%2BSXMVt9TVKlV4lMp9o%2BJ03WqZenLO%2BmxdW5k5%2BateZSZOOXenD4%2FTCYx8Dg8VzalIXb1f0g1NKWmOXC5V9Ype8rr9XtfQ%2B1rXc9%2BWNPNgvvAeSg%2B45GE%2BoETSdLWqV8slTamoJa1v6KWKVJVKjmeU%2B9We6lW1apwo8Ec%2BJ0S%2F5jB29BNfLPkLZ71mZ0m%2B%2BLDVIh%2FJapHFavlyq2XaHaKeVKSx0wVlTeP6phhjYInT3gA6bvj4Z1RE0xorJb4GDnIH41bwyCcHFgQwo1taE5m9F61Hv3LqP%2F5c1m7%2F1%2B%2BNq8758OHn758lxVgz6XoFzxdBpHhnSD4PW5Dgw8t74OCbR4fYYQlYA8ruFw%2FYf1iRp32gxhlMxozqqlX6PywfjMdXUGtAM4i6ORoDrJeFt9oqL3jRrNdvPwJPs47EkMV87i1w%2FL%2Fjy06NDejCmz54i1kAL%2FOvaHzJc14yDP683MAKVeVl9zFIoWspWeGvm95wx1tKtd%2BGUi43ba38u%2FmrcXtd1m7Nmt4wSrum8QiE3dPC%2Fj%2FlXnk893va9%2FL52chUW%2BcfIwAl3XV1VXZLPUWTS1rVVWGt90AK9tRyuezqmmL0hQB8QQC%2BO1G0vi5Xq3K%2F1FddA4iiAVG6kgRLQtUNyelWlb62jSjrPiyXy5OlejKd4RBllEIwUhyEopRAmpTmATD1qjSBD6oLFKBvOcIExX3ckZXmi9mTu3iaediPruZ5jlspSZqnlzQPJrxiVJENdaPfrWrlbrn7rgPcuT53i5eiYZS3UsfYfaaRi6WdDfkw2rnnzO%2BpXawIzDsdebGqXfrfAZW4XElqcVlSsmpcLueo8XVhMdW4cSx7FqHGhRoXavzY1LhRUFPDZ1fjuva1NtmGntTPmqFmd9l6nnquFFo965pQz0I9C%2FUs1PO7qGd9K8mFen5X9RzXZl9APaup7bOmZXfPinGE6lkV6lmoZ6GehXp%2BH%2FWsCvV8EPV8ICN4UdSzoWbVs6HkqGe12MZtXRi3hXoW6lmo53dSz8K4Heniblo5o9ojKkaaz%2Fi%2Fpyl7IdKBsSJW95czG5FEbVsxHc9ayqj%2BzBdfixDGDhDgcR9YoGxir%2FNgwTrQO%2BHPlpJwIOnansACh0Ii6K%2FpfLBgmsMFxsPpOkUoMHCd8WXqhe50sZg%2BxF6ojUF8wA84EvXU4U%2FrdqBrNNyHFa28EyeEVXfCR86wSAyjlE383wHxSGkdTc%2FXVKWcBSTVHDxiFBqOMP4RcETAEQFHBBx5%2B5A5vZhwZOdQEjr%2Fb%2BipSKgjziVQM%2BdETPceBCJQkqGTQ8Gh3UaIe2cy4Z17KQ6vuhNreD3fu%2BGP09nifupPJ864vik9TRopYgjEWw0Wf3gx%2Ft3Bv090%2FmSuYj%2BZQfQwASVKlU4quh4VsJqyti7YVKanqPbQWywCnuLnPC2mULTp8%2BUUIUh%2B2N%2FaWELt%2FQIagjbHiTM31hKkxEvYJC4l8skdZScunJnv7V5l5VfjHZY2aPVeULJZWDTzxrD4nr3Uh7IYh6rWZjMniL3wOB2Q1F63%2FAsLNmirHAkOvubKHGydb3lfU6R%2Fer9i7H4foN2u9%2BEPNsLNGl2T6tDBlNUjAXi7u180BSIwXg7GEwB%2BPyRn6LJeNhSpVNa6QNyy5EFXqr1St9rt60bXcLva%2ByK5vAG%2Bk%2FyJtNhbzXGWmj2570qG4ZXUioErxZNKFVXSSobr9TUA%2FZKjSwcafKSY32%2FwhlzuegA4Sm4fJITmSHLJKeu9UkX2eirsgRRdVQ4GPP%2FVCPbQ7Tn%2F6z9NXDb8Paxh5Z0Idfq0AMkGaC46nyFjFXsr41bcupa2cy3n6kl6bBl71znIelWDcoRzA2%2Fjr%2BPmuW8HMoPJ5XISCOVYwfKCZgpuBSsfNUh6azFzNCDJM%2FAUF1ku9RxVQZNIpeR0FbkkST3ZMKSuYnhvfApHAQxhR20mOiIUeJQ2GqXyXjaaf7eYbAs72d9oUlwDR8ZiIJdTFoNqSoEwsw6vtcP0UJIruxtiTJhpqFBWCKVSHAX7JXd3wjbxSbTSa%2BBhpZjw8DgV7Ls5QYSC%2FSsFm9aLVal6or9OxaZ1dU5TR6FkC2TqF0pWKNmvpWQL6qj6QCVrwkvShTep4cqozeeD%2BcKJkhsyqnfhrfbKe1A3MiVP31IzCTUKSxKo1aUXUMNyVzO8rZ9%2B0zGEEJXrnOlZOWa8HXv9xVYL7xzTIiZ%2Bi7RwSXtR2X68ZTZ12oAsl7PHDch5CRNKoU2zUdpHEZTaZxFvIhbv6I2sAn78LfzYpZ3ePsDvFQhCfWNXRcERROao7C1U4SrxeXPg%2FJsmeMBwUNxz4kjfgS2mqPveL9cjnpxBaGjwQAf%2Fv9r5TCsYHvuDFeKIU2qvFpVKUQn8DbzhAC%2BxR1hxz8DUpyuATsrZr%2B8N5S441bq3qyc3lAbO92vJNafPl2pP7QW6agf6s%2FvgPtvD2tI%2Bq4a9B3dgfb9fdC%2F08GpyP3du9dmvmx%2FT3vfr5dWg8gy11MuJG14%2BVIO7oLK6ao30S5W9Zw1OVef2WnJMaXBlni69M8t3Ln4%2F3in30q8bS7O%2Fn2rwjuLc%2FlabD1UNypaWWfOv2D%2F47t3YnTQeu4pWtYb1J%2FsG1vTpj0FD67TmvnVW8399v37sXazGv0bjIby1aP75MXQuxtLdbUPq%2Ffkxvgw70qV0HnSU%2B37zVoZVXH26bF%2Fr3YfzRVe6PvsDv%2F86q0rOn%2Bv5XUt7sNT7%2B6ughm1XgEqPd9Dzm9vGc3cgn7oPjSm8N%2B6o17L70H5uDJvP9L3z6mn39tzA719%2FHz91buXn6%2FqPPvwOI2hI7kN1dteSBl349t2N5bvqddBVFuPLP73Hu%2B%2FXUxj1Cqjw4Nyu5kDZp66ij6Pnyz8%2F5O5Fu2o9%2FFbubvXnu4vm4NegM%2FQu6mUcP%2F%2F3Ul8XzZFL%2Fb2%2BOJc6tz%2FuXaU9sC7uHrsXy6o1aJhXLUu%2BNut5bXM6%2F4C2mr5z26xaY%2Fz7%2Br770JvjeDz4rg0z67XYf3vKeNS78GHG%2FCWMY3p3O54435v8uZKaQfpnLp%2FvwgT1%2BVdP76ElH0fWarWDy2FNa7RGsj1szxut5tOV2V7C38vG4NRsmP5TI2yqV622cnWzlBuBJjfM0dIObc0ym6vLoSvBs9IY1qGu%2F3TVcqGdUdAIamHjRls2TFuH%2Bvql2dYuhyO10bJ0e%2Bj6zdCCZ1uyWyPNDv103cC%2B0UI77OhXLRt%2Bc5%2BgX5ptNgPLrKvQjo7rAdrl%2FW1Cm23t6uzUtuFd%2FA3%2BqY2zpWKfaQH8Ltuttt8y6%2FBNWH8mrzusPdlDX2q06rJVt1dXZxr8VoO6rnRpdgL8DvQXyizfHjYT7TYG8G6rE0J%2Fdcu0ZWhXskP4zRxBu50n26wrdmjpVzdIwzY8u1C3s2oE6bpEf6zH6D%2B06Dvwu9oY1GQb3oX5wH7I0Kfl5RDoZzahjVMbyqBdX4a5CRo4N2cazGMtgH%2BKdT7113M75G2bTaCjFQD9A6tO70PbHR2%2BDfPTlC6H7ZXdshW75QOt2hKvK0F%2FUnXtdF0Yvxvaph00wrrfaNlPwDcgs4CHgqUE44V%2B%2BcgLChuvDfyDfbKgXZgv4CeYx5BohXVDm%2BraUPfqRlvBOyj%2FfJxrGK9y1WrqyIswtyHIsyX2wUr3twVybdhWr0xLyva3DXxrwfy4auOmxn9rJ367Mt2wAfPOvymvv3mjwRib8Hs7RsOoLs2PBvO9atzg%2FCT6m%2BDFZpjq7xB4hOapI1%2Bd1SRoF7%2BjAz9o0K6W5TEf1xCU%2BdDPkQZ0pzLgG%2Fhmk9YHfrOB6wjo1xi60EZdIf4PqC8hrL0A1xvyPvGkabM1EdYlXKPQFn%2Bu6VC2vLqpwXu8rtkMgcYq0ADLGF1gjcK8y6y9qAzoMWxuvh2VQ59h3sNseQd4H2TLuk8ok7APVK4DbbA8hH7hGGFNgGwZQn9bltQIRz6u%2F0aINAc6DYD3Ag2%2B48pAG4m3CXVHUV34dgfG4avAK5x2QEdYrw2zDvNihbAGeT%2FqfA00JZAfQYNkDb5fC%2FjaATkIdBo2YV7WY8J5BHlZW%2FH2eRu2agNPNBg96R0bed60Ak5PlJ3SFawXHBO1R%2FOPMtCFtRP1Fb9N5WojdANOG5RXc3gHxgCyOUTZcGry92HMNvYV%2BGoEa6PJ2gk7hC9AhoR2QPTBtaIwWesCb6G87ECbIG9gzoEHlyBrTV5XX9dF%2BQN9AT5a8XldXZoWzE8H%2BUmxh3bUbywHWeyqyH%2FwD2VzRDMYhwbjQT1h6Rs%2BgDENURd1NJANMpsX%2Fu4Q%2BN30A%2FomaxdkGOgQk7dr1qEPLs7B8orW3roMn8NGnG6tEXyjpjRabY3NT6IceSVc9wnWLczjE%2FIT0B%2F4F2TvjabZuPZgzcE3gvS6BT6F7zdRTqAeBTlSpzLSEcPOknTEzXIFcl%2BD8SJPwBppEq1gHoCP2TdRDgPdJBvlDOho4M8AxqLCmse%2BrWDdwPjbyPPIX0hnlCXAL3WYf1gPIchgoAXwJvERfFcDvbaC%2BdcZ39VW2b7boJtA3gDdbOSptU70NZi3VN2krsV1Cd%2FBNUprOKlr2fwwuYrYIFUXdCLIYlj%2FTZSNsPY0Jt9gzmG%2Bkf9lmCPAFsDPIepa0CXQLtAC50MinRgSLUKSh7j24FvruiBHkVdozbRc6hPyYaIu0cLH%2FiP%2FQ59wfTVxLao4B1gXsAqsIze8OoO6gQY8b6HOk%2Fl3Qd%2B08bvYZ1hXTcA3I2i%2Fw%2Foc2vTdxg2vC8%2FAE0pmDoYg30wbxteUEZ%2FhmrDD5grnZf3ddV0LdJlN8g5kfsB4uUP6iOYHeAt1MYwJ9L7L8BFbPyDj6jqu1zRmYmuwuSTdEaAMRN6rLTku4usReAtk6xpTtaJ5RlngA81wflCGjRAXqSiLr5j8ALlYBz6tyRbxBNAaZYvpg%2BxBfe5Dn0BnEu8BTwxJbsFaIbmF34R%2B1GG9EH1xHWpEsxDWC2BLmC9c06FNeKSDa1Zj8hDoBzIc1iKM1w5QfjRwPDjPYQfoDeNvwToiegMfhxZ8x4f1DnIa1hrIc9SvKnwX6rYRwyKvzhkvgg4xO4gzVldMpgMtQPfDHBKWa8E6Dtuc592AZO0Q69qIw0GWdkhPJNcL9rkTQF3gCZSpiTngusMHfvODLK614TuIaW3st59awxLqYBv0KdAqi2tNnAML8BjQCucgRFluacjzjWxdFfkG9QzwEasL32ggtsC9AciKBs51WAc5ifuIekDrMLRwDpDnAOdCXfquDXWBBi3QIzgHoYvPMF6gHX43gDkIoZ9mDXGSwvE0rNMOqwv8ZCPGz4wn9lvdRt6FuaqjDAO%2BaOL8AC6tgzxO7UdgLMA7oD87UoNk2RKwq4brCPRmfYU6HMqYXgd%2BhL2Rxsri85DE21zmrdZ7E5NkkYQ4h62Fmkq8QVgcedIPECfZjK%2BQjtBuE%2FuNdFdgflXS0UMb5SGuMcLi2E8og7ojlA%2FwTWgnxD1YneEslIetzhLGld6%2Foc7CvRK03cQ5YniEaNlM1WXyEPpIchh4EvcxwBvAYyGs7foy3TasGwuwsQ%2B4ss33hi5hROCHOe1zAAfDvCxpLgaoZ3C8NY3hdcDwMPYrlKWop03CJIDN2XgBS2g4D3wtgEyhvZjEsCPgP8ADDZJHiXXE9hfwrp1dYxzbuhrHe8l9JelJWLfAs4QJEvqqrVySfID1i5gwqa9ApuO7QGPAB6S7GV%2BBTAAslqrL9n9Qj%2B%2F%2FUP%2FC95FnAr6vjO3rce0Cv4Yg%2F8%2Bye8ckfl%2Bm9p20J4K16QP%2B6ODehdpme7gIn49wz4bfRZ2j0G%2FExzAfQ3tFcgH2WkBThegEOJrRH7DW0Ed%2BxXaXJAdw7lp1qou6AjAX6JoaziX019cRm%2FG5g%2FVi4xh9etesoV5RUBbBu1DeRt2HmFqCeQc%2Bd6GuC3of8RTw0RDxBLNxwHyt64JsQpkFdEYdit9p6zge6AftVxHPo%2F6wBzSeFeo3%2BNZqvfZw%2FC2i04rWNO7rwmjdgm4d1hBzchp3OI1xDw241kRMbPO5xX0MzQ%2BTJbBGGiQfd%2Bzrad%2BP%2B9COTPiwhXuBGtkjcA9EeLFFPKehvMC9hk06GvgC5DDfK9MaYbozXpf2ypLN9tGRPsf9DdC2zvbKoB8QX4CsCWi%2BQCcCP4bRHtzGPS3tlbEu8IWJWKztszUzwvESxiBZH8Jegn0TaOxjPY5POjLp3xAxSxto3ka9CbLJhrrQX5SLZo3xOdIG5C%2BsL9pb0HyFPuIglMmAmTSF2g5pLxWQfjAR83WgbZwTWtf4Dtv%2FIOZDrDngdh2Su4DZQQfgfBJWAPxgUV3CJwriBPgN%2Fq6DDId9KP3mw9zDbyZrt4E2HdrT428k5xXc%2B9JvIdp0QMfe1NCWAjqphhiJYwjAM6aPepL2ELifuUIZzDAR6CwbbSQKrgG0PyC%2Bhe%2BsuNwEuliAn4BOQLcG0BHmjuGpOE8wngpRJsPaBHmJezHcD9FaBb2C8h5xIchwpDPKsRvc08KaCXEdoD6nOVLJxgD81yC8ayloJ8S12cA9aVhDGcdwNs4f4flI7uJ%2BKvkbtKui%2FiJd32LtIo4j%2FjwjjKHAekLdKLO6KPdBnqCdJMR17KMuRpsc9lelPVPLYvuEANcmynPcM2Fd2JsATgD6%2BYh7QPcoiD%2B43Q3HAu%2Fb1C7Tt0CrgH5DWQZt476RsIpC%2BBxkBMNxuHYQi6LNjWEmwj2EAZsMP%2BJe%2FYzhLaAT6ooAMQetJ2gHnjnusdGmqKLOZPixCXwLsgvxFuJUGo8tM74BnBq2uX0BdflIYXsbl%2BqyvSjg4AHhAJ14DulNawRlMOhmxI%2BIARktwgbjc1jzsDaJjgyb0XzAfueS9hLAH4g5aP4IY6nI6w3aB%2BNepgO62Mc%2BM1oN65xWWBfob%2BJ%2BpuPjumZ80QmB31Cvr9CGiPVRfxHOwcAIpHGqLshlnWjVAvkYpOqabW6vgN9AtrI%2B1VXSOyCzUa%2FA%2BoZ2LT6eNtqXCBM1Q5S7NaQz1GXjAfm%2BIvsy2QZrTCbDXvkKsTLsxYCm%2FJsjWMdYj9saWri2mE0bdA3Kd5SrCslVkqO4f7d1GKtCeAhtxqHP7SogE2APbtPc4rrFtYbrtkOyFdYgfKsOmBV0VYD7NdiHhC6va8FaquFeyQe6A5%2BjfLPR9h%2BQrIQx4nqDNaIg%2FzXQLhd2VCbPUfbVaH2xuiON6p6RLkB6wlqogfzbLUuwLpTDeG2V7EG4Nmn8NZXJIsTDTZn4udWeM9kFejWE8dAerfZ0xWzGIdkrcR8fwrhCW2J7tA70A3GURfZ2G216iCEDwmoq6nbkYeYDwDlC3YO6Bu0FlsTsrT77LuKTMNob2ohXZMTa3MYaoC0JxheyvXhHo%2B8SZkJcRHYIhmlBr6KNA%2BY44L4SieznaFsgTNuWCNMyO7KC3wX%2B4freYjadIdpU2wxnAKYHfRhSfbItw56t5at8XwL9R2zURr0ckM0PeBDoG7J9Ce7v0QZeh%2F0h7HWGiBNHhEOQX0CfhKhvYUzA00g73KNbbD9lgm5FW%2F5Zpt%2F0XdL3DONDXZ%2F292yfBjqB%2BBb3dITxQQ6gHbseMDstyAkTZX%2BH9qzQfwX3rNTuQFMZHkBbyzI1h1gX5L7ZDnGffTs4baT6hXwNfWjLuDfH%2Bsm5QFsC6EgTsT75rWgeYW3RPKI9APoIv9c16jfRsslpieupjesaZYCfmoeAyagO2i1W2X7bQJ9RgJgB8WAzZHzLbAsM0zXQnoZtD4h%2FNGbXRlmJa9ElGXCFMnr3eMkuwWgNeo76DOsGZA%2FKj9uBxbyTo%2FNF588jekHr3q1%2B372t1pvj6o%2BOUn1Cb%2B8fubHq3Y5HG4%2BrNbwe3V3gv6x38tdZdRL5RH8xbzi8kQxEPFQgYDpFuyx9hhTtKA6kCHGA7xF8xQNk528UkDSYm14fBtU7Tczfu4eNGYriVdRKpaT0HamkaW63VJGVSknu9VSvL2uKo71xNtI7h43t5saixWp9%2BrjHnXO1LZbrACF%2BRxQN%2FFbxffsG9BkvB%2FSder3Z1B19w9B0%2FtMs%2Bu3nZLocUy6bIp06cy%2F7hojS%2B9RRej%2FGd99%2FPHeUBUbSVS5V3kY8Qs1cTayL8QhGSvjusk1twHu%2Fh73vv4O7mwrs%2FaoUDfdHWuPCs7tbjMBrzBAPwsjCHnzHUTDKTn%2FuPrQ3UXs38poyMCr%2F7mE875qbSD56PpOD3i306%2BbHuPfw%2B6mrXI%2BsYU4s24XL8ekWGrR%2FfGd0kO9xDNCPRevi9737oMPfbixaD%2FbT7bp2Vc%2BNBDxktF5qhG3ld9B7GA%2BjWYhiJJsPv0dA3aEjYzn04PuP%2B%2B6k8dBVfyyAikD58ydXWd33LtpTm6zLaGmqLS%2FPahhtsOTPj7kIPofynFOWnT%2FXU%2BsC%2ByfJ5DVn1gjY%2BaPXy0YLOVpfYafUYZ5G2LFcofX7jN5dMQ8ivIseJhN3suSN1JlXjMpCsjgNWRl6G6ANtDgE8XcbuCvi0XPsGyyazGY7sdS76MlGCxlGYLD%2BoPeae2rWfW9k%2Bwh9qS%2B5N33zLlrkTUuJf6OVU0a7T7JQ16FP2NZoidYF9j5GwPgKeWMousTm%2FVjirlLGaDiMZmrATnRdPoCdG4uwwx1mVL7CcTCLKFlCJE4P%2B%2BqG2pAoWpK9qzOPcDtEayjvh0SeiBuyMKJncN0u9AN2nG1mIWx11Khd5s1l3nKMuIvKuWeeojyjPvNdsbqhk%2F%2BEkTBs7n1lQw%2BM%2BkQrN85%2FPbTX71vES2hlj30HaSGj1YN%2FR2NRJXV5U68uMT6If5vKFBaNEZXhbhl34BaLLBuu312ix3Yd6dTqbOjNdtWrxoau3Nvfpp06%2FHfTV7Qatep57SvZvlBZkJwftEDQ%2FKDlMjY%2FNnqp4dkmy2MDvVuMtwOyOJ6RN4DzK0UCqUl%2BpbJlqmy5pQwjLJQkz1AUB1ki7GEzxl%2F07mpTfzS%2FQqs47wtFz8B6xAgZ9KjGy1jE0Xo9Y8Rdbhl6pdAbvK67XmMo5%2BA9%2BofRHRhNidYjtNbHy9AinqA7PpN1ySbLuRVfWxjBSdau5Lz6LOou7MjxMuZ5dbX4%2FOetf5QNwO9z9CAkZRiWjVCOBXw%2BKSoWPSlYHpOpEo9EiMswir4l%2BZt6Fz1ErJ1ItmFElK0m5S%2BVKQn5a3a4%2FCWvwUammmz8ib6bIy5%2FU%2B%2FSmDoJ%2BWujRyOI932ZLSNrZ3PJPK2Jfi55JOgyWk%2BcZiEr37xL0ebmKNFP3hc1%2B25nzscQ0T7kHuI4jVkZ0ZnLhIhmKJvj88EiS%2BRk322d65TUuzSmFO1rLGI6xv85ZY5Vl2Bul3EaoWcXy%2BLtYYSfzvspJ97FiBwzNpewTpoYucb6mX4XaBybS3i3gV6%2BGI1sioK353F%2Bs29qtLZsVh57F8pvlnq274yPU%2B%2FimOLzzsYUpweL6sqUsfVmkcc4td7QI4DekGWKv5%2FQM8XksaXGy21mKQ6TctJe5peh1yheht9KlgGtScZz71ScJwLudVrrtQZFp6Z5AsvqFEG2WYvkVaHyBsj0tRwg%2Bvkyl0Mr8k6naEVeabTQh6MwNscYPYXyIfEuefJSc8%2B8wxgxkHwXvY3oeb1q2ev5BF7M8C2UpfpIUWyo41eoW2xzsz5S47ZZWSdBH9DJ%2BWWZflMZRo9H%2FWPeKLT8BxqMwY2Xh6SfAvLQJ3URRRxjJEU70jsr0tfoQYO5ukSeMzHipKbhvLKIL4qcWpAnHurYmFGBmRJnPJIQv0XRDAxzwLgZZiIshRFytryZP5ei76g8rEvruSJadySux4GubnrdArYDnZfEcIiDloiNbVzPG%2FyB0Ts6YTHKOoh4FmhIXqRmxHO4LlbJNVBjHuu4TGYeboz%2Bidp5wqhTHv2orWU06mOTecuvzDgmpeiOOCZUs3oDxovrN2xzzFqD32E8ZxQxhNEP%2FNsRXTFyiCIrI5yAnkgdsx0w8rsxjDC7jXNEWJ55zyPche%2F7QVS%2BWdeIqdopvYDyp77kbSffRY9UwMvX%2BhvLWeYFfdP015g74k2MKsKonzWNyfNKEV7o1V%2FZa71Xo3dhjUdzBpiXosTi%2BhnLUngD9XVuGXr%2FAEeteQWjCoIoSvIq6it561HnYUZH1JdmWr%2BZVEYRhzV5rZdJjjQJb8VwDkZFp%2FptUySMbXbS70qUhUK%2FtWPyNoM1gnQfMYoeZSuLxPK19bdv0uNG2hBfJvADL5PWezu2J0P5n8Q%2FhB9sNatTcsuClJ7BfQRFFCV1BUZIUbsUXRMbJ6wzi%2FrWwH1mtM7RQ0zfs5YbXNLM4laMCjUTcySt58hM0h35IDVH8nqOku%2FKFPGbmCPcZ6dxa5tnxrh6tFY5vygM66dxq53qu8tldvpdjMDxuQyqaxF2x3KMXOfR5Ppmz4kRLjx6PYy3b2NUGuh9GyOfpU07Nsln7v2Nfddm%2B8i0vsorG7ZT87vGJyn50mTRKyzjQLU3towl8Tb3FKdsHCmcglls1pJn4sTfVbjnfNlYY36MPmmmsFaHZXdEuILsMGzek7iM5h31ZXJ%2FkC47nw645fKC8nxb9cFlnk0t5n%2FO2N7C5bOr3k1%2B%2Bfvd%2BnsoP3Xmjhcte2DNEfqpDeGnPgI%2FteJUVUUq90t9WXdLmi73S07Z65e8vtrvSlqvV61sPaGmkH7qI3I4fm0n9ca3mfVkFucsmje%2BtaVoZ9Hs66suv%2Byrvnr0JjeeM3Pvc93Vv7n4kW7gP8JZ%2FdWc1dXl3a3eurvFcn%2Fj%2BvxdURoA2XpQv3vRTn%2FpJZfw337pbHO4TOwgmci9vdi4eusbd3Lk8mbPC3fye46H1dz9uRt3H6qju7M0ffZzvMtn1wF3%2Bz6cz70%2F148d1Y47sbVmeH1xPeoUzYmdOHKGNpYKS0Gxw8i4S0ZjdJaEPK2AUpvwOAdbZQZ1SpPCcPbAjtJPaUOL6UIYVk7GbIk2zWTwqLM0gWGHpeKGZHQjw06D0hx4GUs%2FVJkjlAxslK6IRgtKoRnWecqbxQ1ILmzKa%2Bt2oj5H34qeW2ZqnMx5wctwY2mvNsZRlvLL%2BoObSBwrpbcsySiKoeQ38f5E75BBSmIGA0wrRaeSHVqbb4ecxug0UskYgm0EbKNFKaHozDzbPMfGLHG6RP2I2mCpRQn68r7Xl%2BzoksHmHTK0D%2BnoDDzKBGlB4fIN5oBXWZh9DVOBMJVBJZpSWL4F806%2F4UaPh%2FFTyldIxzkMeMojpZK06VgLNIpROjCO7waPh2ny9FE8PoYdjcLnY2VTqkETjeEKC7nHlG7sVxuNp%2Fgepv4tgVZ4jAqm9vNUAwtTGOjIj6sz6hemeEO%2FsmXk8Ke0MUpzjvFuVIZ83WZpNujkx40vGgtMd7WZQzQS1FTqG%2FIWOa2jshqmjOLxBSxVvUUpLNjm8irBL%2BsymYzOlHIXtYWGx7Ya4xn2zNKgZGYoo3Rkf9NvNBLUVJ5Ov7QpXRN5wFqRYTBdxo4jYumRLA1ZZmnvWDbiacsdmVJszth4WAo09hMdLzU9Tr9NGaUhK8jP5EyiQJNRin6UmqJGMqNhUkAIL6vxVLc6PzKlA2vHpjQeO7neojI0Jq4wXWvTFqUgxumncvqho3BFKdt0hJVLaapXZBzB%2BaDUftZvHC%2BmZWLqbp1SPFRyilNASwdT0oj%2FKR0a02MoLRzXBqw8TDWBdYDpCfgbpndfUorNCFMvlyxFuUN927yLaQfEx5jSorP3gT%2FOaux4qpB9G1M%2FKNUHHQBsDa7wyIEGHoMwHPF142LqDK4RTF%2BgsUZpWJhG16D0f0xpsmWeSojBO0scJ6XeoZGKHT2GawgDI1asLjoSMP0JZTWlvaJMZMcuUaAB8kGbpUuZeMQQpenh%2Bltd0brA%2F2LbGDRAqVDK2ql2g%2FKGpz6YmK6EfFPD77O%2BMX5dobwiQxPSjfqCRyRRChk6PXl7NIcy%2B82lQCT8LxlcoT0yONN3XPY7HiU0xLXaDpmjtcPSMym1Bw12dAwTMx4CPej7dJQTfh%2FrcpmKRsFhhzsQraiNVYMMjHUKlGB0QWdiEwOFVpRWR0e1UAo4vsN1G6MLjSWIAn3QaIfBJE0mc01L430JWFoafqPN%2B4lHKOB6wcAo5oDGub2io1GQt0fcCYtjZY7oBqMZpXgiLYhWZOBGmuE3kD%2FYkRs4DvY76qM13QN2nBo62UgPYzAHyXfm9GA0IyfjsM3SK0Gm85QplB0Kpd0gXuBt8FQbHlyGvFSjI1XISDzEY%2BDYf%2BmICjquyWZOJko9tnx2NIzF6Y7jtUJu9A9Ymix%2Bw%2BV9oRTJgH6jwBCS4TxFqc37bEU8gOmkIQuMQcyDY8Ugoo68TgEzLZ0FqGCbeDyTzelmoUORyzwa04raouCZiJ%2FrcX6O5p%2F4lckhSn%2BTOD8HjbMNv7Nj6yJ%2BpmPqGF0pUArnr81S%2FIgmlsR5DfqI6XbUV5vSXYe56Ua%2F3IvfT4DH7zHc9PJ3A%2FYZd48d5XefDmUcAxo%2Br7bcP7BXOduEkloSC1y8HljPx27orRif0tBboDsjhaF3q6HX1TRXqkrdkuzJbklTVKfUNbq9UlczNKlXMWTdfePbM4WhVxh68SsJw2DaDFgcS29B7459K0vvrpup3%2BQAcQuvfJ4QubGjuUbgG7YAFJzC9ztYPHXDypxr2RdM3LsvDE3ennIKYztj%2F3T49QxLTtCNmynMKytnC%2BXsa%2FAfOe8L6cK8snK2UM6%2Bhk9Rr5OFeWVlPdvjdG05p7acqk1Xz%2BTeQJ6%2B4huYzZBqKqzMzW%2FmYObxq8LNCV4Ll70yHMCLLBt5F8T16f8%2B4K5zZGl%2Bg52sRM%2BcmaQ8v0LO5eiKdBJpDMulq9Hhkf2Veg0Y%2FHCgVpOT9%2B3onyPLvkD3tL5GmRX0psv3vwjd07SuWnVKrtbtljQJsEu3asglpa9VPFeuql5FXIReKHSYhQ1xkCAy1gtzM%2FuhoKJSPKi4%2B%2BpbARUFVBRQMfdmxqT985NAxc902%2FBnxFefRdsLnLgFJypFMiOK64%2B3YCsQryDD3JJ774AmH%2B8DtIzyTqCFIcORqkT9PvWnwCD1TenpDEm51t4xreutBos%2FvBj%2F7uDfgEbYk7mK%2FWQGsYdfMATQPUg3VjYBPfRnUxkfO%2FHfNk3RU9TW0FssAq728RpmxDnrEVxO6XZlOQ%2BXpJyYFDX9ggqPy4t8OmtcZi%2Bcme%2FtFQ%2F9CliAffM9q%2FeC3M2ih5k3Bq5%2F9lIfymIBqlqbzZwg9gJH45uWf2HBBpSsT4WMQImuxtfNi%2B8bZX33%2B7q%2B6334g%2FV4s9jWQz8wsDEK5Nh9hSQ2CurQETcWC4z2aoxm6LJeNhSpVNa6QNyy5EFXqj0A4d2%2BbnQNt6t9%2FH3b7yR%2FtDfeSWSp2ZP7rmQYXkmtGLhSPKlUUSWtZLheX4MtjeTo0oEG%2F9aJRzmsJJe7HgCIktsHCaE5klxyynqvVJG9nupoZUVXlc9gbKyv%2FsLYeDlA3IqK6cNsjmPnodtz%2Ftd%2FmjBj1R64WNsoxjxcnGsxe287Vo5ZSj1Jjy1jgDsHxaRqOQa9CaizQ%2BZkaylU%2BClMVdGgioDo3t9UZSiyrMpyqeeoCpozKiWnq8glSerJhiF1FcMTpqojhUHFNlVlNU6OfimMxeqtYVbBLVZ7ZjxrXHm89nTu8zVJaB5slAki6fmLJT2LE7rFCd3ihG5xQrc4oVuc0C1O6BYndIsTusUJ3eKEbnFCtzihW5zQLU7oFid0ixO6xQnd4oRucUK3OKG72Ae3pE%2ForhiVz%2BANFjdJ%2F42vTZzQLfzYX8uPvfFv5nszi%2BPCLugt5G%2Flwt4VI%2FfasLN1OkYka%2FYKPIvryWzgWTLdYnkPc3jz6NDCWQLv76fkMULsCmoNaB5lScpGjXkG%2Fu%2BAgECtJMPDZCk6PiiGCHIhgWyohcYEanEwgVAinzjg%2F92JovV10IUAlvqqawBRNCBKV5JgSai6ITndqtLfCpveLVL%2B62CH3eLlsyrqbx%2BZHVl%2Bv%2BzISa82m02XGOo9Bv04cFnh%2BWAcvfLvCYyx1MmKnkyejBdsSaCkp3Q25rdX5URWLqudykN%2Fcja80CfGzydL%2BnX%2FWJKjtOKXkyKV8qsRRkGTIoEoKXxjSKn1EstazFZPRc%2FLupICDYz%2BvFqi3eLkP5aPO%2F%2BxLPIfjwcOCawr8h%2B3qZXipAD%2B0%2BBvzzTlRlYqPyVT%2FWN3fl7cajfXdrP0gvotTvbnUYLEyu5UwX8CiRF%2BS2K3l5HbR4DL6HyP9ZkenW%2Bbkz%2F2P9%2FjdYhy93qOA8ptzF%2F4YzaymE8qJzHf2kYWtcHGXWzMVylQhuQrMN9bH74lMJ%2FAfALzfSrM96FnXvwt5vvKh15cOk8T977mut4YBAKOAL9oOxNQ5w8gF2682fPA9bZAw4W32s%2BDt9toSM0kYB7MPIiG7vo80uTptnhAKyK0OT%2FBNHZIxNjrL7bmmM7RwTfxWwTlSloBY37UqprEM3J5Txdf2tZVMA%2FfsVi1vpIGFM6sQzuzBEL9W4T6V%2FqqGGFCBbWIfyDIuAZFNPCenXGp9uTjLIGmzDu%2BIhFdFAMI0eFaiBNKXNPXcOEw9XeaPX4ragk0%2FiS3qa7jjnyyMpX4uV7Y4GAyWIAGyW3yAs1gnNjSf65rF%2F%2BNRT6x77wiIGpfBKUrAkHtd91lOYmgqnoWQMlqDoBSCw2g9Mg6KwCUAFACQAkA9VoAla%2BL85RbYRBUJPu%2BMILagh5e45rbHUxdpNPt1%2F6%2BfV18OcFZH%2BL3%2B%2FaG%2Frro4PaXA8CicKdCuusOj5gqxxJUvrv7RRN6QuMKp5pwqu2zY9Pfdo4P7FQr2in6BfapHe4g%2BeJdcM5WwVa4KW6tFLdWilsr88yYkY%2BXi06tqmfMmOUcK2a52FZMvTiYXNxaKYDs8Ro%2BX3sVwGFuN%2F8YhHyUdr0UVDyB3%2Fm%2FPMj2bz5EYycWEz7ESPlW9dQ9PJFvMKZ881yIxY7B0o3iKF%2BhZ4QLsSCaVBg0%2FxYHxnRUcbDEGwdxCyzxApYQEd37YQm98imxhIjnFlhCYAmBJT4llhAR29YkbUGyJr4331wV%2FHrgUBHAYT%2FgIGkJ4KBp2eOfZe34kENFIAeBHARyEMjhH5HDiyqqGFii8uWxRNYb9WZYoiqwxJ7RBMmkqM%2BCJaoCSwgsIbCEwBL%2FiCVeVFHFwBLVL48lzp8mLs9SO3PGjBX%2BCUIYioAQe0EIRU%2FeRiXLRk5itXR0GIIxgMAQAkMIDCEwxD9giG2qqRDQIZJyXxg6bAEKr0ihNt4thfrfU5G3wYbYvReJWy%2FWOdZbkqoZPfZJbS5kGjKvmjo1WK7qJ6quVDVZLhtaWSorCWhTKSsn%2FBe9UlFULdn%2BlhOF876SaLacvphzy3UUf3ttRuY7Venv%2BpV8%2F1vilo1vRTonObJiFQGrfclUWYEAPglCfw2EKOiBBMcJIXanxRYTQrzidoP94cMeJ6NwBnz5ZBT1%2BC4ySF%2F2XY4ch3%2BLOnRDPanG0EsyiMSoVk9iwCeyKL4xItFlKTUY%2FVgQxmdKUBUIQyCMo0IYBc0H%2FchDY94YZGVXfYEPjYnU9hc9NObNsOXuCNtiYsvXXuvFMan8bf8zB98Sk0YsuwcmLfx1rVlDkVJOglIlOpTuBbyYbUmqpOCtkmrpGK7pMgoUuizAoQCHXwscFjSQ9lPhoyKDw8LdS3uU4LD8bjezfjw4VF5Ch%2FsjvT1OWz4%2BN2dZkU%2BYB5Ob%2FBIQrFLR8n79W3ujoqrpZvfCiH9rU8x%2BR00txqLaFKMj%2BQRsFLBRwMYPho3R4vvCsDHSXF8UOaUOxdHxtIFfM1jS%2BOY3BUCC1HzySN%2ByJ%2BwORY%2Fz59Z0OmbF%2FYH%2FDkfpsOgjEYL%2B7aUQdC11LF%2BFS7kjvxs1ij77FPjgM6pPEc5%2B9OHsXwIB%2FbNq%2B5sJeNdw9UgkFg21HRK4GDi7%2F6FTDx48GNDC%2By8UwAdBjszxaOf%2F0JwazgNq80l3jv%2FhE9yee%2F%2FNXhvxHlhmd2i8wDLbsExVzsEyx5eRX%2F5MEdoCywgsI7DMYbDMXtouod2KA15EoPwWFPEaf5W2E1AU01%2BVexFq%2BeOiko7QV5V271Rl7WTjmjK0VKD6vt4po5qGWXqyoTfyTqXD96PvHIF3SvtEiE14p44Qkn4JPLN78RUNKnwq79TfBjUd0sjznyriXmvyDJCD2%2Bc%2ByHAjjmXez3AjS9WEppdlWc1Ybo7wHKTyZwpu%2FoxqUlhuhOXmGJBOvgorjnWmoHHkh0QdGs7Yubdw77M%2BwY%2FAHuIY5z3PYIyOIoqsDFGsbRx6HN9lUuUCHeMsoIeAHgJ6HCn02KXHigNAxCnOGQCinpBzD4jpPXvfYnFKb441KrLAGq8KUCmXc8wcytFhjUrkRBNYQ2ANgTUE1ngt1tiqsgoDNCpv7Fn5DEBDYrYpvNsD%2FviJMdDm1H16YLLh7dGGItDGfpddpsI%2FjCiNJ4429ONDG4pAGwJtCLQh0MY%2Foo3deqs4kEMRkCMfMbwi9LXyac6IXge75ka%2B4sMvIA7obZyRz3vtxLrKtgsh9j5zBeRBZdf9Fequ%2Byve6kCW1GgqPJit%2BCGvFXHIswh5FSGvhwl5rRT0kOdDWiWUuN8KvozCgo8jJ%2FwikeD7DTfAmaLvgzn0L%2FiQ6I2KIWwce9k4jJRDpZpzf2Zexq9abBOH8YmU6WfUNcLEIUwcxwAXdihBKa7SimPseOPjeD8DkinjJLYfYUzeR8OQsoAhewaR7oFD5ONztZQFDhE4ROAQgUP%2BEYdsUWHFgR1vfBD%2BZ4AdlbzTYl5nOokdMZNzntprW7W9hQMUdz4GColc3ldZZNaHg7yEhLRiIyGRySuQkEBCAgn9KxLK1apSjo6UEhquOEhJpPpmDxiRpZxTgnmuVDSv%2F30HUFIViTevPOXeMLKopHJ09pmqSLwRqESgEoFK%2Fvl8kT01WGFgSCT5BAyJwxCZ3H2DifPuwEMRwON1R9KrOY6h4ztdhM2%2FAB4CeAjgIYDHPwGPbTqrOFBDEVAjDTVo0vg1SB%2FgfKmKG3Be5XypRDd1xtDG8d3lVxX33wiwIcCGABv%2FCjbiWqs48ELcbJNjyVDyAoY%2B5tT26u7bcQTY2CSrJk9tr%2BSFehyhbeMzXd4i4IaAGwJuHMq2sU2LFQd8FPSunMOCDzXPJBV5xV4Xq7pHURTs80EoZ%2FdBKALlbItnzTGpHGGGcfUzHdchQI4AOQLkHArk7NSW0rdEIGuhsI84NGULhnjFuWrV3QeWeJNebTabLuFpAhII1HnPmd%2BTdpaTMGP78WisG0U7viwGA%2FKOUo3K%2FvGUs5KcgiFGJaWdtxxAlmlJliovtLTlwLRvRTptrFqgA1JeI3oKesqBODjtK0LNz4JTDmk0iApw90okjPSX8X9PU%2FZCpMliRayuSRk%2B%2FCTa2AFlRCds7v2MAEVNaj3UZr%2B03spH2lHP2e4f30W01QKlr75GXxY06Uxs0o9%2Bky4Qwd8igqy6OsCWXsCSd4clqePiloMFHiL3y5mNUNh%2FGEQp6j22xYEoUS5UHKIcYZSnuLC22EpBgJ2jBzufRaXuHMduvVUc94O4svZN4Up0ym02eiJ1afFfIBdW1hs857yWKM2FOM5kMl0wRbOWc0nIU7msdioP%2FcnZ8EKfGD%2BfLOnX%2FWNJlpSdmCcGdg4FQpQojTWITCLRXXMJO4maBSHp61neG4TcnmnKjaxUfkqm%2Bsfu%2FLy41W6u7WZpJ%2BmLgUJ2nyO0u%2F9FkyoCUQlE9eUQVaSSUgpImEsKYy7J1dt%2Fqax356bO7x1qd9MovyrulivKSlTwPdKSWtKgsZeOf0EdvKXuz1obdt1Y%2F6%2BBD0oSaJSTDUz7fRhAin3eM0zhb%2BFEgVJXXwUnCpqcJuCEgBNfDk4IJb7LiPAam0HGAGFNnqcjb4cVYbuVYItB4eONB7sjMYtoPFirmWM3HhQoKlEog6NXBgLkfOJgxZ3jWKshpnQOYDB4QcIVbT9wdEaD3RerHdhoYAijwUFhxFe6dU3ACAEjBIx4p7tGdsuXL63E39BocOEtLp2niXt%2F8%2FTw4GyOxCy0lWB35kcBrASarCWtBLDET3IOmIqOZ02cvaAX205QoGwMoeCFghcK%2FkgVfFbzFMhUUNCcraMzFexOgDiwqaAiTAUHRRJfKWlCIAmBJASS%2BFhTgUhSeGtTwenTHHo6nzPg5s2PwVogb6T80VgLqjkxBUdoK4iuShcaXmj4IgxQaPgj1fC5qqc45oJIzn1ppPEG5gJ595XghzUXRJMszAUHAhNf6b5wASYEmBBg4kPNBZF8%2BdJKPLXlx9Ox%2Bb9%2FOBxpG8GVndpe3OKwtg9Ep32vcw60rH2gCHdV%2Fa1Gj1BjATT6Z5F8ApkIZPLlkElMTRXIKKAIPJGPEHZe0bCNmrtPKsCbFW7443S2uJ%2F604kzrm9KT2dIS1LGUhJVkMHghoEGxA9QtGnhckqwYPflDtvwgrcaLP7w2vh3Bz9%2BovMnc8X7Qg9B9DAB%2Ffwn%2FhCrhY%2BbavQU1WNE3OeCibhYeSGJgt2msPvV1wdRvPrain%2B0g1SjY7HXcCo6%2F%2BmFWyQyLVWkdEuVVEtbbraozWZOEHuNI9mtXVaNLV3e1rNMBclIVIA%2FWB%2BKaOgp0LkT4lIJATaOdzPwKthyRKemvHcu%2FFvRILvue3LflQzDK6kVA1eFJ5UqqqSVDNfra7CDkhyupA4x%2BjcOfs2RenK56wFYKbl9EAeaI8klp6z3ShXZ66mwo1R0VfkEkHX3XewCsh4Isv6DI%2B9QkFWT0%2FhPTiGgfSGrmgG%2FWlEhazTGY4CsmoCsArIKyHogyFrQi%2BAFZP3oQNNPD1nRUj2dLuI6ELtqo%2BCAwv8H%3C%2Fdiagram%3E%3C%2Fmxfile%3E)\)_
+## Action Items
+Based on the proposed solution, we need to implement the following:
+* **Do proof-of-concept for setting up our own MCP server** and integrating it with LADMS APIs to begin with**. **
+* **Update the multi-turn CX** to let the `assitant` - i.e. _Parker_ - provide [💬](#comment-19)multiple responses to a single user query. This means having iterative logic in the chatbot handler lambda.
+* **[💬](#comment-20)Update `ChatDatabase` schema:** We need to update our DDB schema to store additional metadata regarding each message. This would be needed to distinguish between text content and JSON action response content.
+* **Update context window params and logic**, such as how many turns to summarize as conversation history, and how to filter non-textual content.
+As a part of the proof-of-concept and investigation behind this document, I’ve also identified the following issues that need to be addressed:
+* We need to update our guardrails to not [💬](#comment-21)redact marketplace names and IDs. For example, when I ask `“what is the status of the Banyan launch for the MX marketplace?”`, I frequently received the response `“Let me check the launch status for Banyan in the {ADDRESS} marketplace.”`  
+Not only does this provide a negative CX, it also affects the `finish\_reason`.
+* We need to update the `ChatDatabase` schema to store the `finish\_reason`, so that we can track how many queries result in the guardrail being triggered.
+* [💬](#comment-22)We need to update _Parker’s_ UI to handle multiple metadata fields resulting in different action buttons, and define these metadata fields to be consistent between the frontend and backend.
+* The Websocket endpoint is currently not behind Mons. So that call isn’t Midway authenticated. This needs to be addressed prior to launching in prod.
+## Appendix
+### Appendix 1: References
+Digital Central docs and references:
+* Digital Central: Knowledge Base and Ingestion [Quip doc FXnSALyZD6X0]
+* Digital Central: Model and Knowledge Base and Evaluation [Quip doc 5QnhAJ6NOVET]
+* Digital Central: Multi-turn Chatbot Conversations [Quip doc 7ydZAM9P6wAk]
+* Amplify AI Integration with Digital Central [Quip doc BfQDAcmIPrDz]
+* Digital Central Chatbot: Open Items and Questions [Quip doc owTbAbasaI5C]
+Bedrock references:
+* Converse API function calling [AWS docs: tool-use]
+* `ToolConfiguration` [AWS docs: API_runtime_ToolConfiguration] documentation
+* `ToolResultBlock [AWS docs: API_runtime_ToolResultBlock]` documentation
+* Connect KBs to Custom Data Sources [AWS docs: custom-data-source-connector]
+MCP references:
+* [MCP Introduction](https://modelcontextprotocol.io/introduction)
+* [Core architectural concepts](https://modelcontextprotocol.io/docs/concepts/architecture)
+ * [Resources](https://modelcontextprotocol.io/docs/concepts/resources)
+ * [Prompts](https://modelcontextprotocol.io/docs/concepts/prompts)
+ * [Tools](https://modelcontextprotocol.io/docs/concepts/tools)
+References related to Appendix 4: MCP Landscape within Amazon [Quip doc c1GxANM1bn4B]:
+* MCP Gateway [Quip doc 6V5MAEYXa5Nt: MCP Gateway API Gateway for LLMs and Agents]
+* Smithy MCP [Quip doc YCrIAEs3zBsX]
+ * mcp-registry User Guide \(alpha\) [Quip doc YCrIAEs3zBsX]
+* Running MCP servers on ECS, and other AWS resources: https://community.aws/content/2v8AETAkyvPp9RVKC4YChncaEbs/running-mcp-based-agents-clients-servers-on-aws
+* Guidance for remote MCP servers on AWS [package Guidance-for-remote-mcp-servers-on-aws] (Internal code package)
+* State of Play: Agentic AWS AuthN/Z [Quip doc eYQlAauDPJOX]
+### Appendix 2: Proof-of-concept for Tools usage with Bedrock’s `ConverseStream` API
+To test the `toolConfig` capabilities of Bedrock’s `ConverseStream` API, I simulated how we would handle actions requested by the user vis-a-vis launch acceleration. Specifically, I tried testing two use cases:
+* Request launch status for a specific launch, i.e. the `GetLaunchSummary` use case.
+* Request info on launches pertaining to a particular business, i.e. the `GetBusinessLaunches` use case.
+To have an FM take actions, we need to leverage function calling [AWS docs: tool-use]. It’s a bit of a misnomer, but essentially we provide the `ToolConfiguration` [AWS docs: API_runtime_ToolConfiguration] while calling `ConverseStream` API. This tool config will contain the specification for all the tools we support via _Parker_. For each tool, we specify the tool name, description of the capability, and the input schema in `JSONSchema` format. This provides the FM with enough context to check if any of the specified tools can be used by it to respond to a user’s `query`. The FM doesn’t actually execute the function though, rather it returns the input request on the basis of the `query` and the `inputSchema` in the `toolSpec`. The lambda handler can then invoke the corresponding tool with the request, after relaying the FM’s intermediate response.
+​
+Once the response has been retrieved from the tool, the handler should construct a `user` message that includes a `toolResult` content block. This results in the final `assistant` message from the FM, to be streamed back to the frontend.
+​
+Here’s the example tool config used for the proof-of-concept:
+
+```
+{  
+    "tools": [{  
+        "toolSpec": {  
+            "name": "launch summary",  
+            "description": "Get launch summary data for digital products and subscriptions",  
+            "inputSchema": {  
+                "json": {  
+                    "type": "object",  
+                    "properties": {  
+                        "businessName": {  
+                            "type": "string",  
+                            "description": "The business to which a digital product or subscription belongs to",  
+                        }, "marketplaceName": {  
+                            "type": "string",  
+                            "description": "The marketplace in which a digital product or subscription is being launched",  
+                        }  
+                    },  
+                    "required": ["businessName", "marketplaceName"],  
+                }  
+            }  
+        }  
+    }, {  
+        "toolSpec": {  
+            "name": "business launches",  
+            "description": "Get the list of launches of digital products and subscriptions for a specific business",  
+            "inputSchema": {  
+                "json": {  
+                    "type": "object",  
+                    "properties": {  
+                        "businessName": {  
+                            "type": "string",  
+                            "description": "The business to which the launches belongs to",  
+                        }, "source": {  
+                            "const": "LA"  
+                        }  
+                    },  
+                    "required": ["businessName", "source"],  
+                }  
+            }  
+        }  
+    }]  
+}
+```
+And here’s how the resulting multi-turn conversation would look like:
+
+```
+# Initial userquery  
+user:      what is the status of the Banyan launch for the MX marketplace?  
+# Intermediate Parker response  
+assistant: I will help you check the launch summary for Banyan in the MX marketplace.  
+# Hidden user message  
+user: ... (tool result content)  
+# Final Parker response  
+assistant: ....
+```
+We can also leverage function calling to implement front-end redirection by _Parker_ in lieu of actual tool/function invocation. For example, if a user wants to launch a digital product or subscription, we can have _Parker_ redirect the user to LA to leverage the guided experience, instead of actually creating a launch using `LADMS [Quip doc c1GxANM1bn4B: Digital Central Chatbot Implementation Strategy Work in Progress]` APIs. Here’s the example `toolSpec` used for the proof-of-concept:
+
+```
+{  
+   "tools": [{  
+        "toolSpec": {  
+            "name": "create_launch_in_LA",  
+            "description": "Direct the user to launch a digital product or subscription via the Launch Acceleration (LA) console",  
+            "inputSchema": {  
+                "json": {  
+                    "type": "object",  
+                    "properties": {  
+                        "_generateMetadata":  {  
+                            "type": "boolean",  
+                            "description": "A flag to indicate whether to append metadata to the model's response",  
+                            "const": True  
+                        }, "url": {  
+                            "type": "string",  
+                            "description": "The URL for launching digital products and subscriptions in Digital Central",  
+                            "const": "/features/launch"  
+                        }, "title": {  
+                            "const": "Launch a digital product"  
+                        }  
+                    },  
+                    "required": ["_generateMetadata", "url", "title"],  
+                }  
+            }  
+        }  
+   }]  
+}
+```
+And here’s how the resulting multi-turn conversation would look like:
+
+```
+user:      I want to launch a Banyan subscription in the MX marketplace.  
+assistant: I can help direct you to launch a Banyan subscription in the MX marketplace through the Launch Acceleration console.
+```
+After streaming the response, the chatbot handler can decide based on the `\_generateMetadata` flag whether to call a backend dependency, or simply transform the tool request into metadata used by the frontend to render action buttons (similar to what we do for source documents).
+### Appendix 3: Model Context Protocol \(MCP\)
+MCP is an open protocol that standardizes how applications provide context to LLMs, i.e. it provides a standardized way to connect AI models to different data sources and tools. MCP follows a client-server architecture where a host application can connect to multiple servers, where each server can vend “primitives” that can be leveraged by LLMs. Refer to the general architecture [here](https://modelcontextprotocol.io/introduction#general-architecture), and core architectural concepts [here](https://modelcontextprotocol.io/docs/concepts/architecture).
+​
+There are three types of “primitives” vended by MCP servers:
+* **Resources:** Resources represent various kinds of data that an MCP server wants to make available to LLMs as contextual information. Within a RAG context, this could include documents, database records, logs etc.
+* **Prompts:** Prompts enable servers to define reusable prompt templates, that help standardize LLM interactions.
+* **Tools:** Through tools, MCP servers expose executable functionality to clients.
+#### Resources
+Resources represent any kind of data that an MCP server wants to make available to clients, with each represented by a URI. Resources can contain textual or binary data. Resources are made available to clients via two endpoints:
+* `resources/list`: This endpoint enables dynamic resource discovery, with each resource containing a `uri`, `name`, and `description`.
+* `resources/read`: This endpoint returns a resource’s content when invoked by the client with a `uri`. The response includes a list of contents, either `text` or `blob` (for binary).
+MCP servers can also notify clients when a resource changes. This is done in two ways:
+* `notifications/resources/list\_changed`: Changes to the resource list.
+* `notifications/resources/updated`: Server sends this to he client when a resource changes. At which point, the client can invoke `resources/read` to fetch the changed content.
+#### Tools
+Tools vended via MCP serves can range from simple computations to complex API interactions. Tools are made available to clients via two endpoints:
+* `tools/list`: This endpoint enables dynamic tool discovery. Clients will be able to list the available tools at any given time. Servers can also notify clients of changes in tools via `notifications/tools/list\_changed`.
+* `tools/call`: Self-explanatory. Tools can be invoked using this endpoint, which then returns the result of the action.
+When clients call the `tools/list` endpoint, a list of tool specifications is returned, in the structure defined below:
+
+```
+{  
+  name: string;          // Unique identifier for the tool  
+  description?: string;  // Human-readable description  
+  inputSchema: {         // JSON Schema for the tool's parameters  
+    type: "object",  
+    properties: { ... }  // Tool-specific parameters  
+  },  
+  annotations?: {        // Optional hints about tool behavior  
+    title?: string;      // Human-readable title for the tool  
+    readOnlyHint?: boolean;    // If true, the tool does not modify its environment  
+    destructiveHint?: boolean; // If true, the tool may perform destructive updates  
+    idempotentHint?: boolean;  // If true, repeated calls with same args have no additional effect  
+    openWorldHint?: boolean;   // If true, tool interacts with external entities  
+  }  
+}
+```
+The tool spec includes identifiers, human-readable descriptions and the `inputSchema` for the tool. It also includes metadata in the form of `annotations` that can help the client build better user experiences.
+​
+If you refer to Appendix 2: Proof-of-concept for Tools usage with Bedrock’s ConverseStream API [Quip doc c1GxANM1bn4B], you can see that this definition is identical to the `ToolConfiguration` schema supported by Bedrock’s `Converse` APIs. This means that we can fetch available tools from various MCP servers, concatenate them, and feed them to the FM via Bedrock as contextual information in a RAG application such as _Parker_.
+#### Remote MCP Servers
+MCP servers can be built in two ways - local servers, and remote servers - with [transports](https://modelcontextprotocol.io/specification/2024-11-05/basic/transports) defined for each server type.
+* **Local MCP Servers**, as the name suggests, are run in a user’s local environment using the `stdio` transport (standard input, standard output). In `stdio`, the client launches the MCP server as a subprocess. The server receives JSON-RPC messages on its standard input (`stdin`) and writes responses to its standard output (`stdout`). For authentication, the client uses the user’s local credentials.
+* **Remote MCP Servers** are hosted separately, and use the Server-Sent Events (SSE) transport. SSE is a protocol that enables one-way streaming of updates from server to client over HTTP. In the SSE transport, the server operates as an independent process that can handle multiple client connections. The server provides two endpoints: An SSE endpoint for clients to establish a connection and receive messages from the server, and a regular HTTP POST endpoint for clients to send messages to the server.
+Setting up local MCP servers is not too difficult, hence it’s prevalence in Amazon’s ecosystem (_more information in Appendix 4: MCP Landscape within Amazon [Quip doc c1GxANM1bn4B]_). But there are challenges to setting up remote MCP servers:
+* **Transport:** Currently, only SSE is supported as a transport for remote servers. This requires MCP clients to maintain a long-lived connection with the server, which can be a limitation because the server will send events to the client continuously, even if the client is idle, as long as the connection is maintained.
+* **Authentication/Authorization:** The Model Context Protocol provides [authorization capabilities ](https://modelcontextprotocol.io/specification/2025-03-26/basic/authorization)at the transport level, but has differing recommendations based on the type of MCP server you’re building. For local MCP servers (which use the `stdio` transport), the recommendation is to not use the specified auth capabilities, but defer to the user’s local credentials. Whereas for remote MCP servers (which use HTTP-based transports), the server must have an OAuth-based auth implementation.   
+Setting up this auth mechanism is non-trivial. In addition to building a remote MCP server, you theoretically have to set up a separate authorization server (or add auth capabilities to the remote MCP server), that helps enact the OAuth flow [as depicted in the MCP spec](https://modelcontextprotocol.io/specification/2025-03-26/basic/authorization#2-2-example%3A-authorization-code-grant). Remote MCP servers should also follow the [security best practices ](https://modelcontextprotocol.io/specification/draft/basic/security_best_practices)in conjunction with MCP’s auth capabilities.
+These factors make setting up local MCP servers a more convenient option for most use cases (though not ours).
+### Appendix 4: MCP Landscape within Amazon
+With MCP becoming more and more prevalent, several teams within Amazon have started building their GenAI solutions using MCP. The current MCP landscape within Amazon is as follows:
+* The trend has been towards building local MCP servers, using local Midway credentials or things like personal access tokens for Quip. The reason most MCP solutions have used local servers is that the MCP specifications are ever-evolving, and a little weak on handling authentication (currently based on OAuth). Local servers are also currently preferable because unlike remote servers, you don't have to provide some sort of credential delegation/management, which is a non-trivial security problem. You can simply leverage the local Midway cookie for authentication.
+ * Relevant code ref [package AmazonInternalMCPServer, file src/core/auth/mcs.ts] for Amazon Internal MCP Server.
+* The authentication problem hasn't been solved for remote MCP servers yet, with different initiatives currently underway for it.
+ * Teams within AWS are exploring solutions leveraging SigV4, FAS etc.
+ * For SDO, MCP Servers have better path with CloudAuth, which provides the interoperability with SDO services. CloudAuth is based on OAuth, which is the MCP authentication specification. The CloudAuth team is working on a guidance to be shared by 5/30. Wiki: [wiki: Dev.CDO / UnifiedAuth / Fabric / Securing_AI_Workflows_in_SDO_Using_CloudAuth]
+* There currently isn’t any guidance on the best way to create and host remote MCP servers.
+ * Within AWS, there is an initiative to build a managed AWS service called MCP Gateway [Quip doc 6V5MAEYXa5Nt: MCP Gateway API Gateway for LLMs and Agents], to host MCP servers, similar to API Gateway. Smithy MCP [Quip doc YCrIAEs3zBsX] is the technology that powers MCP Gateway. The idea is to vend any API that is modeled using Smithy as a tool to MCP clients. Both Smithy MCP and MCP Gateway are works in progress, with no concrete ETA.  
+Although MCP Gateway mentions advantages such as SigV4 support, there are inherent limitations to this approach of building MCP servers from API models:
+  * LLMs need context to be direct. This means tool specs and descriptions need to be bespoke.
+  * Simply converting APIs to MCP tool specs would not be conducive to building good conversational CXs. An API would’ve been built keeping service-to-service communication in mind. But an MCP tool spec should be defined keeping the relationship between a Human-like FM and a service in mind. Converting an API model would result in the model receiving too much unnecessary context, and as a result the model would require too much information from the user before it can invoke the tool.  
+If we take the `LADMS` APIs as an example, let’s consider our use case for getting the status for a given launch. An MCP tool should have an input spec that needs as little information as possible. So we should be able to provide a launch status based on `businessName` and `marketplace`, for instance. But the `GetLaunchSummary` API required more specific details such as `clientOnboarding`, which no user would know or provide in a conversation.
+  * LLMs are not great at selecting from a long list of tools. LLMs/FMs work best with a small context window. Utilizing an approach like this would result in proliferation of converted tools, requiring large context windows, yielding less than ideal results.
+  * it is unclear how we can invoke a Smithy MCP server programmatically from Lambdas (which is our use case).
+ * MCP on Lambda as a concept is still being explored. As of March 26th, MCP specification now supports [streamable HTTP](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports#streamable-http). This is a move away from the SSE protocol, which requires your client to maintain a long lived connection with the server. With streamable HTTP, that limitation goes away, and we’d be able to build MCP servers as plain HTTP servers.  
+With that said, support for streamable HTTP via MCP SDKs is still a work in progress, and not mature.
+ * As an alternative, Fargate + Coral RPC is the existing approach being considered by teams. Example, QDeveloper Maestro. [Quip doc F0FbA9arDiEh: Threat Model for QDeveloperMaestro]  
+The broader AWS community also has [blog posts](https://community.aws/content/2v8AETAkyvPp9RVKC4YChncaEbs/running-mcp-based-agents-clients-servers-on-aws) around using ECS and other AWS resources to host remote MCP servers.
+### Appendix 5: Meeting Notes
+**5/12, Attendees:**[Quip doc KMd9EAYFiL0]Nitish Sekar [Quip doc KMd9EAYFiL0], [Quip doc FII9EAApHAh]Prashant Brahme [Quip doc FII9EAApHAh]:
+* Aligned on using an MCP server for tool discovery and invocation, but need more discussion on resource discovery.
+* We can focus on building the chatbot in a way that we can integrate with multiple MCP servers. I’ll schedule a sync-up with Hongtao to get some visibility into work other teams are doing related to MCP servers.
+* I’ll document the proposed architecture, and have a round of internal reviews with Prashant, Phyllis and Rainy.
+**5/14, Attendees:**[Quip doc KMd9EAYFiL0]Nitish Sekar [Quip doc KMd9EAYFiL0], [Quip doc FII9EAApHAh]Prashant Brahme [Quip doc FII9EAApHAh], [Quip doc FbA9EAkbXGp]Phyllis Jin [Quip doc FbA9EAkbXGp]. Rainy to provide feedback offline.
+* How to add new actions. How scalable is this solution.
+* Clarify if there are any 1-way doors.
+* Provide more information on how we can perform experimentation/analysis using weblab treatments being logged in DDB.
+* Look into Bedrock RAG functionality demo’d during workshop. Looked into the [workshop doc](https://catalog.workshops.aws/building-with-amazon-bedrock/en-US/intermediate/bedrock-rag-chatbot), and sync’d with Phyllis. The way the demo was implemented is kinda basic. They just use session storage for conv. history. So we’d continue to require our DDB table. Also, they use `toolSpec` (function calling) to retrieve contextual information. Which means they potentially use 2 turns to do what we might do in 1. So we’re good.
+* Look into scope for caching to optimize for latency once our RAG architecture is finalized.
+* Need Rainy’s opinion on creating the MCP server, and if she has thoughts around creating one for doc generation.
+**5/28, Attendees: **[Quip doc KMd9EAYFiL0]Nitish Sekar [Quip doc KMd9EAYFiL0], [Quip doc FII9EAApHAh]Prashant Brahme [Quip doc FII9EAApHAh], [Quip doc FbA9EAkbXGp]Phyllis Jin [Quip doc FbA9EAkbXGp].
+* Overall aligned on the short-term approach, with the expectation that we have a high bar on additional actions being added to the short-term implementation. This is to reduce tech debt, as we work towards creating a remote MCP server in the long run.
+* Nitish to look into Strands SDK.
+* Nitish to add an appendix section on how the LADMS APIs will be translated into tools for function calling.
+* Long-term: Once we have guidance from CloudAuth, updates on remote servers hosted on Lambdas, and updates from MCP Gateway, we can prioritized
+### Appendix 6: Task Breakdown
+|Task Description|Priority|SIM|Status|Comments|
+|---|---|---|---|---|
+|[SPIKE] Proof-of-concept for setting up MCP server for DC capabilities|P0|[SIM CLIENTX-140]|Completed|Integrate it with LADMS APIs to begin with.  
+  
+The scope of this task now is to do a SPIKE on the feasibility of remote MCP servers in the current landscape.|
+|[SPIKE] Brainstorm frontend contextual CXs for Parker, and identify how to implement them in the backend|P1|[SIM CLIENTX-141]|Not Started|For example, having specific conversational CXs on the basis of the page a user is on in Digital Central. Relevant for features such as DA Intake.   
+  
+Need to brainstorm this with Hesham.|
+|Update the multi-turn CX logic|P0|[SIM CLIENTX-143]|Completed|Let the assitant - i.e. Parker - provide multiple responses to a single user query. This means having iterative logic in the chatbot handler lambda based on the finish reason.|
+|Store additional Converse metadata in the ChatDatabase|P0|[SIM CLIENTX-144]|Completed|This includes storing JSON content for user messages, finish reason, all latency metadata associated with FM calls, normalized queries, request metadata (weblab treatments used, for instance) etc|
+|Update context window params and logic|P0|[SIM CLIENTX-145]|Completed|Such as how many turns to summarize as conversation history, and how to filter non-textual content.|
+|Persist request metadata from the frontend|P0|[SIM CLIENTX-180]|In Progress|We need to finalize the P0 metadata, and make the change on the frontend to send it to the backend. This can be done as a part of the $connect request.|
+|Define various Parker action buttons we want to support, and the corresponding metadata contract|P0|[SIM CLIENTX-146]|Completed|​|
+|Frontend changes to support all Parker action buttons|P0|[SIM CLIENTX-146]|Completed|​|
+|Backend changes to generate various possible Parker action metadata|P0|[SIM CLIENTX-151]|Completed|​|
+|Define tool spec for LA capabilities|P0|[SIM CLIENTX-184]|Completed|​|
+|Implement LA tools|P0|[SIM CLIENTX-185]|Completed|​|
+|Implement access control for LA tool|P0.5|[SIM CLIENTX-292]|Not Started|​|
+|Persist chat across multiple tabs|P0|[SIM CLIENTX-289]|In Progress|Dependent on conversation database schema change|
+|Use request metadata for feature gating|P1|[SIM CLIENTX-181]|Not Started|Use weblab treatments to gate features/tools|
+|Use request metadata for contextual conversations|P1|​|Not Started|Related to [\[SPIKE\] Brainstorm frontend contextual CXs for Parker, and identify how to implement them in the backend][73]|
+|Test and fine tune Bedrock Guardrail configuration|P0|[SIM CLIENTX-148]|Completed|We need to update our guardrails to not redact marketplace names and IDs. For example, when I ask “what is the status of the Banyan launch for the MX marketplace?”, I frequently received the response “Let me check the launch status for Banyan in the {ADDRESS} marketplace.”  
+Not only does this provide a negative CX, it also affects the finish_reason.|
+|Move websocket endpoint behind Mons, to enable authectication|P0|[SIM CLIENTX-179]|Completed|Mons appears to support websocket endpoints  [internal video]via their backend configuration.|
+|Update ChatDatabase schema|P0|[SIM P236943635]|Completed|We need better partitioning, naming conventions and secondary indices prior to launching Parker.|
+|Update evaluation approach once multi-turn logic has been updated with function calling logic|P0|[SIM CLIENTX-178]|Not Started|​|
+|Fine-tune RAG application parameters|P0|[SIM CLIENTX-177]|Not Started|​|
+|Perform Parker ASR|P0|[SIM CLIENTX-209]|In Progress|​|
+|Generate KB docs for launch domain|P0|[SIM DC-6433]|In Progress|Required as a part of P0 scope, and prior to running evaluations|
+|Generate ground truth dataset|P0|[SIM DC-6434]|Not Started|Dependent on Generate KB docs for launch domain [Quip doc c1GxANM1bn4B]|
+|Refactor RAGAS evaluation notebook|P0|[SIM P228157724]|Not Started|​|
+
+### Appendix 7: Working Backwards Plan
+[💬](#comment-23)We’re working backwards from the launch date of 9/30.
+[💬](#comment-24)​
+|Task|Status|Owner|Sprint 7/7 - 7/21 and Earlier|Sprint 7/21 - 8/4|Sprint 8/4 - 8/18|Sprint 8/18 - 9/1|Sprint 9/1 - 9/15|Sprint 9/15 - 9/29|Est. Start Date|Est. Completion Date|
+|---|---|---|---|---|---|---|---|---|---|---|
+|Update the multi-turn CX logic [Quip doc c1GxANM1bn4B]|Completed|nitsekar|Completed|​|​|​|​|​|​|​|
+|Update context window params and logic [Quip doc c1GxANM1bn4B]|Completed|nitsekar|Completed|​|​|​|​|​|​|​|
+|Define various Parker action buttons we want to support, and the corresponding metadata contract [Quip doc c1GxANM1bn4B]|Completed|nitsekar|Completed|​|​|​|​|​|​|​|
+|Frontend changes to support all Parker action buttons [Quip doc c1GxANM1bn4B]|Completed|khshort|Completed|​|​|​|​|​|​|​|
+|Backend changes to generate various possible Parker action metadata [Quip doc c1GxANM1bn4B]|Completed|nitsekar|Completed|​|​|​|​|​|​|​|
+|Define tool spec for LA capabilities [Quip doc c1GxANM1bn4B]|Completed|nitsekar|Completed|​|​|​|​|​|​|​|
+|Implement LA tools [Quip doc c1GxANM1bn4B]|Completed|nvchinta|Completed|​|​|​|​|​|​|​|
+|Move websocket endpoint behind Mons, to enable authectication [Quip doc c1GxANM1bn4B]|Completed|khshort|Completed|​|​|​|​|​|​|​|
+|Parker Prod Readiness|Completed|aronlin|​|Completed|​|​|​|​|​|​|
+|Update ChatDatabase schema [Quip doc c1GxANM1bn4B]|Completed|nvchinta|​|Completed|​|​|​|​|​|​|
+|Persist request metadata from the frontend [Quip doc c1GxANM1bn4B]|In Progress|nvchinta|​|​|In Progress|​|​|​|​|​|
+|Use request metadata for feature gating [Quip doc c1GxANM1bn4B]|Not Started|nvchinta|​|​|Not Started|​|​|​|​|​|
+|Implement access control for LA tool [Quip doc c1GxANM1bn4B]|Deprioritized|vibhuvt|​|​|Deprioritized|Not Started|Not Started|Not Started|8/11/2025|9/30/2025|
+|Perform Parker ASR [Quip doc c1GxANM1bn4B]|In Progress|nitsekar|​|​|In Progress|Not Started|Not Started|Not Started|8/5/2025|9/30/2025|
+|Generate KB docs for launch domain [Quip doc c1GxANM1bn4B]|In Progress|bisib/heshamid|​|Not Started|In Progress|Not Started|​|​|8/4/2025|8/15/2025|
+|Generate ground truth dataset [Quip doc c1GxANM1bn4B]|Not Started|​|​|​|​|Not Started|​|​|8/18/2025|9/1/2025|
+|Refactor RAGAS evaluation notebook [Quip doc c1GxANM1bn4B]|Not Started|​|​|​|​|Not Started|​|​|8/18/2025|9/1/2025|
+|Parker Bug Bash #1|Completed|nitsekar|​|​|Completed|​|​|​|​|​|
+|Parker Bug Bash #2|Not Started|raksrao|​|​|​|Not Started|​|​|​|​|
+|Parker Bug Bash #3|Not Started|raksrao|​|​|​|​|Not Started|​|​|​|
+|Parker Operational Readiness|Not Started|​|​|​|​|​|Not Started|Not Started|​|​|
+|Parker Bug Fixes [SIM DC-6429]|In Progress|Team|Not Started|In Progress|In Progress|Not Started|Not Started|Not Started|​|9/30/2025|
+
+
+## Comments
+
+### Comment Thread 1 {#comment-1}
+
+> variety of subjects
+
+Prashant Brahme: It would help to broadly classify some that we are already aware of
+
+### Comment Thread 2 {#comment-2}
+
+> additional data sources.
+
+Rainy Jain: Can we list these for 2025 scope
+
+Nitish Sekar: Right now, based on current requirements:
+
+1. Ingested data for UI applications
+
+2. Ingested data for service documentation.
+
+We might get more once we discuss the set of P0 Parker use cases we want to support, as a part of the DA Con demo. We will discuss this with Hesham next week.
+
+### Comment Thread 3 {#comment-3}
+
+> Support gating mechanisms
+
+Rainy Jain: Curious on the requirement for this feature yet
+
+Nitish Sekar: Amplify would be a good example. Assuming we do improve the relevance, Hesham's feedback was to provide Amplify integration to Parker users as an experiment gated behind a weblab.
+
+### Comment Thread 4 {#comment-4}
+
+> the chatbot handler
+
+Prashant Brahme: Are these requirements for Parker or just the handler?
+
+Nitish Sekar: They're synonymous. But I wasn't calling it Parker as it could refer to other GenAI based use cases that don't ingress via the chat UI.
+
+### Comment Thread 5 {#comment-5}
+
+> Weblab to treatment mapping.
+
+Prashant Brahme: What is this used for?
+
+Nitish Sekar: Gating new tools, to testing different chatbot configs, such as model inference params, post-launch.
+
+Phyllis Jin: If I understand correctly, we are getting weblab treatment from Mons (front-end)?
+👍 1
+
+Do we want to evaluate the option to integrate handler with Weblab client on the back-end?
+
+Nitish Sekar: the weblab treatments need to be consistent for an entire frontend session. And since we don't have CIDs, we need the source of the session to be the front-end.
+
+### Comment Thread 6 {#comment-6}
+
+> The Digital Central Mons application that the request is originating from.
+
+Kyle Short: Does mons provide an easy way to track application name through page metadata in the head? We can use the same process for recently visited where we extrapolate the application based on location and the registry but I'm wonder if we can simplify this somehow
+
+Nitish Sekar: You can fetch it from the head: `<meta name="a2z:mons_app_name" content="DigitalCentralHome">`
+👍 1
+
+### Comment Thread 7 {#comment-7}
+
+> The Digital Central Mons application that the request is originating from.
+
+Kyle Short: Does mons provide an easy way to track application name through page metadata in the head? We can use the same process for recently visited where we extrapolate the application based on location and the registry but I'm wonder if we can simplify this somehow
+
+Nitish Sekar: You can fetch it from the head: `<meta name="a2z:mons_app_name" content="DigitalCentralHome">`
+👍 1
+
+### Comment Thread 8 {#comment-8}
+
+> The data sources for the knowledge bases can be internal or external.
+
+Rainy Jain: How do we define internal and external?
+
+Nitish Sekar: Data sources within the DC GenAI AWS accounts vs sources in external accounts that we subscribe to.
+
+### Comment Thread 9 {#comment-9}
+
+> The proposal is to continue having a single KB, but with multiple data sources.
+
+Prashant Brahme: Any concerns if the data source characteristics are very different? i.e length, format, content type
+
+Nitish Sekar: We configure ingestion params at the data source level. If required, we can have different strategies for different sources. But that would apply to text vs multi-modal. For text data sources, we should have the same strategy, to be consistent with the quality of context retrieval.
+
+### Comment Thread 10 {#comment-10}
+
+> we should not have different parsing and chunking strategies for different data sources.
+
+Rainy Jain: Might require deep dive once we have clarity of data sources
+
+### Comment Thread 11 {#comment-11}
+
+> Internal S3 Data Sources
+
+Phyllis Jin: For internal data sources, are we limiting it to S3 only?
+
+Nitish Sekar: It'll either be S3 or custom data sources. S3 makes sense for internal data sources, as we have control over the data ingestion pipeline.
+
+### Comment Thread 12 {#comment-12}
+
+> analyze the impact
+
+Phyllis Jin: curious: In the stored conversational context, we will have weblab treatment and running analysis by our own?
+
+Nitish Sekar: We can store the treatments in the conversation history records. And then map it to negative feedback records during analysis later.
+
+### Comment Thread 13 {#comment-13}
+
+> user
+
+Phyllis Jin: curious: does user need to coy paste the toolResult and send it?
+
+Nitish Sekar: The role here is the one used by Bedrock. By user here, I mean that we will simulate a user message with the tool result and send it to Claude. But the actual user won't see it on the frontend. Refer to the sequence diagram.
+👍 1
+
+### Comment Thread 14 {#comment-14}
+
+> streamable HTTP via MCP SDKs is still a work in progress
+
+Prashant Brahme: any timelines?
+
+Nitish Sekar: Nothing concrete. The protocol and SDKs are developed based on community contribution. We need to see if internal investigations yield any results.
+
+### Comment Thread 15 {#comment-15}
+
+> MCP servers on Lambdas as a concept
+
+Prashant Brahme: Have we looked at Strands SDK?
+👍 1
+
+https://strandsagents.com/latest/user-guide/concepts/tools/mcp-tools/
+
+Nitish Sekar: Nope. I'll take a look.
+
+### Comment Thread 16 {#comment-16}
+
+> Fargate
+
+Phyllis Jin: That's being said, this Fargate service establishes all connections to downstream and exposes APIs for FM to send/receive tool results?
+👍 1
+
+### Comment Thread 17 {#comment-17}
+
+> leveraging two LADMS APIs
+
+Prashant Brahme: Can we document in Appendix maybe how did we come up with this conclusion? What agentic use cases are we considering for these APIs
+
+Nitish Sekar: Sure. The use cases we have are launch-specific conversations which vend information based on real-time data from LADMS APIs. `Provide me with a status update for my Wondery UK launch?
+
+When will be able to start UAT on my X launch?
+
+Can we launch our Comixology IAP subscription by October 1st?`
+
+I can add an appendix section that details how these APIs will be used via function calling.
+
+Prashant Brahme: Questions around BUCs and features ?
+
+### Comment Thread 18 {#comment-18}
+
+> 
+
+Prashant Brahme: What is this intermediate response? Also can you expand a bit more about `tool use`
+
+Nitish Sekar: Refer to Appendix 2
+
+### Comment Thread 19 {#comment-19}
+
+> multiple responses
+
+Phyllis Jin: Multiple responses is little confusing. Are we trying to say multiple actions will be taken to a single query?
+
+Nitish Sekar: Yes. refer to the sequence diagram. First response would be a intermediate text response, and the second one would be the final response with the action result (if a tool is triggered).
+
+### Comment Thread 20 {#comment-20}
+
+> Update ChatDatabase schema
+
+Phyllis Jin: (I assume we will add more details to it, and it's just a high level item) The schema should be generic enough and can be scaled to store more additional metadata. We don't want to update schema frequently.
+
+Nitish Sekar: Correct. The reason I added this is because the current schema is not ideal - the way we're partitioning data and some of the GSIs. We would need to reevaluate it anyway, so we can ensure these new requirements are handled well by the schema.
+
+### Comment Thread 21 {#comment-21}
+
+> redact
+
+Phyllis Jin: minor: curious what the root cause?
+
+Nitish Sekar: The guardrail considers a marketplace as an address. And addresses are considered sensitive information, hence the redaction.
+
+### Comment Thread 22 {#comment-22}
+
+> We need to update Parker’s UI to handle multiple metadata fields resulting in different action buttons, and define these metadata fields to be consistent between the frontend and backend.
+
+Rainy Jain: Wanted to understand requirements for this
+
+Nitish Sekar: We need to answer what are the various action buttons we would want to display in the Parker UI. For instance, I can think of external source navigation (such as document sources, SIMs, external applications), redirection buttons to native DC applications (with or without additional query params), etc.
+
+Once we define those, we need to define the expected contract for them. Then, we need to define metadata fields in our data sources that are ingested to be consistent with this contract, and we need logic to transform tool result data to these metadata fields as required.
+
+### Comment Thread 23 {#comment-23}
+
+> We’re working backwards from the launch date of 9/30.
+
+Aditi Karkhanis: Add a scope section for the S-Team goal
+
+Shashank Agarwal: Scope: Application Data + Launch Data. : 9/30 . [test for discoverability + launch data].
+
+### Comment Thread 24 {#comment-24}
+
+> ​
+
+Aditi Karkhanis: [1]Add a user story section. and map them to the tech line items and to the overall scope of the milestone.
+
+[2] Add all the dependencies you have e.g. QA and need by dates
+
+
+### Other Comments
+
+> Thread 1
+
+Nitish Sekar: Add a task for guardrails for answer relevance being affected by newly ingested data post-launch.
+
+## Links found
+
+| Kind | ID or name |
+|---|---|
+| Quip doc | IDQfAEF9zQsL |
+| Quip doc | ucebAONFNXVU |
+| Quip doc | F0FbA9arDiEh |
+| Quip doc | 6V5MAEYXa5Nt |
+| Quip doc | FXnSALyZD6X0 |
+| Quip doc | 5QnhAJ6NOVET |
+| Quip doc | 7ydZAM9P6wAk |
+| Quip doc | BfQDAcmIPrDz |
+| Quip doc | owTbAbasaI5C |
+| Quip doc | YCrIAEs3zBsX |
+| Quip doc | eYQlAauDPJOX |
+| Quip doc | KMd9EAYFiL0 |
+| Quip doc | FII9EAApHAh |
+| Quip doc | FbA9EAkbXGp |
+| Package | Guidance-for-remote-mcp-servers-on-aws |
+| Package | AmazonInternalMCPServer |
+| Wiki page | Dev.CDO/UnifiedAuth/Fabric/Securing\_AI\_Workflows\_in\_SDO\_Using\_CloudAuth/ |
+| Wiki page | Dev.CDO/UnifiedAuth/Fabric/Securing_AI_Workflows_in_SDO_Using_CloudAuth/ |
+| SIM | CLIENTX-140 |
+| SIM | CLIENTX-141 |
+| SIM | CLIENTX-143 |
+| SIM | CLIENTX-144 |
+| SIM | CLIENTX-145 |
+| SIM | CLIENTX-180 |
+| SIM | CLIENTX-146 |
+| SIM | CLIENTX-151 |
+| SIM | CLIENTX-184 |
+| SIM | CLIENTX-185 |
+| SIM | CLIENTX-292 |
+| SIM | CLIENTX-289 |
+| SIM | CLIENTX-181 |
+| SIM | CLIENTX-148 |
+| SIM | CLIENTX-179 |
+| SIM | P236943635 |
+| SIM | CLIENTX-178 |
+| SIM | CLIENTX-177 |
+| SIM | CLIENTX-209 |
+| SIM | DC-6433 |
+| SIM | DC-6434 |
+| SIM | P228157724 |
+| SIM | DC-6429 |

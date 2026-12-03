@@ -1,0 +1,6 @@
+stamp: 2026-12-03T12:14:17-08:00
+line: rheem-b
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+../project-metadata/rheem/02-e2e-test-framework.md	58882	115b79eedb6909df4e7323345acf2ab65c75d4490196a48f58ea670e4b04b136
+../project-metadata/rheem/03-regression-pipelines.md	53608	f6d4916db8466d4ebb29836a666bf4a465b3fa0189b2af07e50a0afcc39d2593

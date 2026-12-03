@@ -1,0 +1,157 @@
+kind	id	project	group	depth	found_from	hint
+cr	CR-217790660	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-224720447	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-226178119	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-227748688	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md	
+cr	CR-228235015	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-229657460	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md	
+cr	CR-229963391	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-230983954	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-231404216	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-240352209	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-250842632	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-253633205	Federated KB	C1	0	seed: federated-kb-pipeline-portal.md	
+cr	CR-253674620	Federated KB / RAGAS gate	C1	0	seed: federated-kb-pipeline-portal.md, ragas-evaluation-gate.md, projects.md	
+cr	CR-253899062	Federated KB	C1	0	seed: federated-kb-pipeline-portal.md	
+cr	CR-256030606	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md	
+cr	CR-261179085	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-267617455	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-274060314	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-279632574	Dynamic BRD	C3	0	seed: projects.md	
+cr	CR-282482648	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-286560484	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-291558800	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-292765628	Dynamic BRD	C3	0	seed: projects.md	
+cr	CR-293542477	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-294857363	Federated KB	C1	0	seed: federated-kb-pipeline-portal.md	
+cr	CR-296919939	Federated KB	C1	0	seed: federated-kb-pipeline-portal.md	
+cr	CR-298718599	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-302302351	Dynamic BRD	C3	0	seed: dynamic-brd.md	
+cr	CR-304082981	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-304343920	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-304967694	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-305048975	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-305630029	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-305681813	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-305908109	Dynamic BRD	C3	0	seed: dynamic-brd.md, projects.md	
+cr	CR-306169716	Dynamic BRD	C4	0	seed: dynamic-brd.md, projects.md	
+cr	CR-306877926	Dynamic BRD	C4	0	seed: dynamic-brd.md	
+cr	CR-307110413	Dynamic BRD	C4	0	seed: dynamic-brd.md	
+cr	CR-307160550	Dynamic BRD	C4	0	seed: dynamic-brd.md, projects.md	
+cr	CR-307177054	Dynamic BRD	C4	0	seed: dynamic-brd.md	
+cr	CR-307475770	Dynamic BRD	C4	0	seed: dynamic-brd.md	
+cr	CR-309363745	Federated KB / RAGAS gate	C1	0	seed: federated-kb-pipeline-portal.md, ragas-evaluation-gate.md, projects.md	
+cr	CR-309431578	Federated KB / RAGAS gate	C1	0	seed: federated-kb-pipeline-portal.md, ragas-evaluation-gate.md	
+cr	CR-309660807	Federated KB	C1	0	seed: federated-kb-pipeline-portal.md	
+cr	CR-309931708	Federated KB	C1	0	seed: federated-kb-pipeline-portal.md	
+cr	CR-310646237	Federated KB / RAGAS gate	C1	0	seed: federated-kb-pipeline-portal.md, ragas-evaluation-gate.md	
+cr	CR-311552258	Dynamic BRD	C4	0	seed: dynamic-brd.md, projects.md	
+cr	CR-313155363	Dynamic BRD	C4	0	seed: dynamic-brd.md, projects.md	
+cr	CR-313242936	Federated KB	C1	0	seed: federated-kb-pipeline-portal.md	
+cr	CR-313830825	Federated KB	C1	0	seed: federated-kb-pipeline-portal.md	
+cr	CR-314912629	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-314994308	Federated KB	C1	0	seed: federated-kb-pipeline-portal.md	
+cr	CR-315553243	RAGAS gate	C2	0	seed: ragas-evaluation-gate.md, projects.md	
+cr	CR-317419728	Dynamic BRD	C4	0	seed: dynamic-brd.md	
+cr	CR-317425401	Dynamic BRD	C4	0	seed: dynamic-brd.md	
+cr	CR-318864182	Dynamic BRD	C4	0	seed: dynamic-brd.md, projects.md	
+cr	CR-318867696	Dynamic BRD	C4	0	seed: dynamic-brd.md, projects.md	
+cr	CR-318867776	Dynamic BRD	C4	0	seed: dynamic-brd.md, projects.md	
+cr	CR-319209174	Dynamic BRD	C4	0	seed: dynamic-brd.md, projects.md	
+quip	lUZ4AWbZuZ1P	Federated KB	D1	0	seed: projects.md index	Federated Knowledge Bases Low Level Design
+quip	x6JOAjhY5NOy	Federated KB	D1	0	seed: projects.md index	Federated Data Sources UI Flow & Access Control
+quip	fhrNAUV6PIPH	Federated KB / RAGAS gate	D1	0	seed: projects.md index	Parker Knowledge Bases Federation and Evaluation Strategy
+quip	0Vl8AW78xbnN	Federated KB	D1	0	seed: projects.md index	Federated KBs Self Service Portal Bug Bash
+quip	MvvxAf7PooY4	Federated KB	D1	0	seed: projects.md index	Data Ingestion Pipeline LLD
+quip	JXN6ARMbfKbF	Federated KB	D1	0	seed: projects.md index	Federated KB POC
+quip	BPe4Ay4coRg1	Federated KB	D1	0	seed: projects.md index	Access Control LLD
+quip	A9jmA0XTFQty	Federated KB	D1	0	seed: projects.md index	Tenant Onboarding Guide
+quip	EkKGAIhVeTYR	RAGAS gate	D1	0	seed: projects.md index	KB Consolidation
+quip	FXnSALyZD6X0	RAGAS gate	D1	0	seed: projects.md index	KB and Ingestion
+quip	INejAhUyinMT	Federated KB / Dynamic BRD	D1	0	seed: projects.md index	DA Capabilities Research
+quip	29K7AHvriHAX	Federated KB / Dynamic BRD	D2	0	seed: projects.md index	Digital Central Strategy WIP
+quip	ICnFAvwASHEZ	Federated KB / Dynamic BRD	D2	0	seed: projects.md index	Digital Central How is it Built
+quip	isIkAotX8iBQ	Federated KB / Dynamic BRD	D2	0	seed: projects.md index	UI Architecture & Federation
+quip	GUzbAzfruj42	Federated KB / Dynamic BRD	D2	0	seed: projects.md index	Feature Gating
+quip	vZ6mAQNmFzm6	Federated KB / RAGAS gate	D2	0	seed: projects.md index	GenAI Ecosystem Mental Model
+quip	zUq6A37Plsyc	Federated KB	D2	0	seed: projects.md index	GenAI Ecosystem Moving Forward
+quip	Ae6fA4Qrb2v8	RAGAS gate	D2	0	seed: projects.md index	Parker Usage Guidelines
+quip	PXCgAh3QMpC9	RAGAS gate	D2	0	seed: projects.md index	MCP Gateway Agents
+quip	WQbsAAduJlRr	RAGAS gate	D2	0	seed: projects.md index	Amplify Integration
+quip	eDvyAjI9C8Bj	RAGAS gate	D2	0	seed: projects.md index	Chatbot Tech Strategy
+quip	SlPFA2w1oKNj	Federated KB	D3	0	seed: projects.md index	Digital Central Parker Onboarding Guide
+quip	CxkzApg98aGw	Federated KB	D3	0	seed: projects.md index	Parker Conversation Analysis and Improvements
+quip	VSFKAvWJs3FF	Federated KB	D3	0	seed: projects.md index	Technical Design Doc Parker Launch Assist
+quip	c9XWAcuSIP6h	Federated KB	D3	0	seed: projects.md index	Parker AI Chatbot Test Strategy
+quip	d4EnAuhNVhaM	Federated KB	D3	0	seed: projects.md index	Parker Conversation History Low Level Design
+quip	7ydZAM9P6wAk	Federated KB	D3	0	seed: projects.md index	Digital Central Multi-turn Chatbot Conversations
+quip	UrYGAayykC2F	Federated KB	D3	0	seed: projects.md index	Digital Central Expanding Tools Available to Parker
+quip	55CXAS2OYExH	RAGAS gate	D3	0	seed: projects.md index	Parker Launch Assist BRD
+quip	6bfAAzBHrnDj	RAGAS gate	D3	0	seed: projects.md index	Tool Spec for LA
+quip	IDQfAEF9zQsL	RAGAS gate	D3	0	seed: projects.md index	Parker BRD
+quip	Hlz8ASdqQZJF	RAGAS gate	D3	0	seed: projects.md index	Chatbot Design Decisions
+quip	5QnhAJ6NOVET	Federated KB / RAGAS gate	D4	0	seed: projects.md index	Digital Central Model and Knowledge Base and Evaluation
+quip	c1GxANM1bn4B	Federated KB / RAGAS gate	D4	0	seed: projects.md index	Chatbot Implementation Strategy
+quip	H2A2AS00PUKZ	RAGAS gate	D4	0	seed: projects.md index	Parker Evaluation Strategy
+quip	XbgCAWRfanC2	RAGAS gate	D4	0	seed: projects.md index	Digital Subscription Launch Guide (golden-set source)
+quip	sdtmAtBQXCZx	RAGAS gate	D4	0	seed: projects.md index	RAGAS Metrics After Service Doc Sync
+quip	SbgKAtVAPVgw	RAGAS gate	D4	0	seed: projects.md index	SPIKE RAGAS as Approval Workflow
+quip	VYrkAOBc8Lg3	RAGAS gate	D4	0	seed: projects.md index	Model Evaluation Results
+quip	BBZ9Akj5Vtun	RAGAS gate	D4	0	seed: projects.md index	Approaches to Integrate RAGAS in Approval Workflow
+quip	QqaaAJ0b8DTl	RAGAS gate	D4	0	seed: projects.md index	RAGAS Findings & Threshold Recommendations
+quip	bpnYAzzZDTDS	RAGAS gate	D4	0	seed: projects.md index	LA Response Quality RAGAS 1-Pager
+quip	gjLrAGBjPcQN	Dynamic BRD	D5	0	seed: projects.md index	LA BRD Dynamic Rendering and Versioning LLD
+quip	PZgUAK3yi2oE	Dynamic BRD	D5	0	seed: projects.md index	Feature Hub Dynamic Feature Configuration LLD
+quip	ioTvAPbu7W80	Dynamic BRD	D5	0	seed: projects.md index	Post-Launch Feature Adoption Design
+quip	bNzlAlECfIa9	Dynamic BRD	D5	0	seed: projects.md index	Feature Registry Mental Model
+quip	OdLaA0Cgzvdd	Dynamic BRD	D5	0	seed: projects.md index	LA Dynamic BRD Requirements (descoped)
+quip	yqrUAz4L3B6N	Dynamic BRD	D5	0	seed: projects.md index	Handoff Feature Hub
+quip	0mlYAt0V89yM	Dynamic BRD	D5	0	seed: projects.md index	Task BreakDown
+quip	I76UAUWoPaqG	Dynamic BRD	D5	0	seed: projects.md index	DC Feature Adoption Journeys
+quip	ecESArVTzskD	Dynamic BRD	D5	0	seed: projects.md index	ACS FeatureRegistryConfig + DC Data Ingestion
+quip	76YTA2EUSSe4	Dynamic BRD	D5	0	seed: projects.md index	DC feature list
+chorus	d6lazKqA7yuO	RAGAS gate	D4	0	seed: projects.md index	Parker model update
+package	DigitalCentralDataIngestionJavaLambda	Federated KB	P1	0	seed: projects.md index	
+package	DigitalCentralDataIngestionJavaLambdaCDK	Federated KB / RAGAS gate	P1	0	seed: projects.md index	
+package	DigitalCentralDataIngestionJavaLambdaTests	Federated KB	P1	0	seed: projects.md index	
+package	DigitalCentralConsoleRegistryWebsite	Federated KB	P1	0	seed: projects.md index	
+package	DigitalCentralService	Federated KB	P1	0	seed: projects.md index	
+package	DigitalCentralAppCoreComponents	Federated KB	P1	0	seed: projects.md index	
+package	DigitalCentralJavaCommons	Federated KB	P1	0	seed: projects.md index	
+package	DigitalCentralRegistryService	Federated KB	P2	0	seed: projects.md index	
+package	DigitalCentralRegistryServiceCDK	Federated KB	P2	0	seed: projects.md index	
+package	DigitalCentralRegistryModel	Federated KB	P2	0	seed: projects.md index	name confirmed by repository search
+package	DigitalCentralRegistryJavaClient	Federated KB	P2	0	seed: projects.md index	renamed from DigitalCentralRegistryServiceJavaClient (real name found by repository search)
+package	DigitalCentralRegistryClientConfig	Federated KB	P2	0	seed: projects.md index	renamed from DigitalCentralRegistryServiceClientConfig (real name found by repository search)
+package	DigitalCentralRegistryTests	Federated KB	P2	0	seed: projects.md index	renamed from DigitalCentralRegistryServiceTests (real name found by repository search)
+package	DigitalCentralDNSCDK	Federated KB	P2	0	seed: projects.md index	
+package	DigitalCentralNavbarCDK	Federated KB	P2	0	seed: projects.md index	
+package	DigitalCentralGenAIAssistant	Federated KB / RAGAS gate	P3	0	seed: projects.md index	
+package	DigitalCentralGenAIAssistantCDK	Federated KB / RAGAS gate	P3	0	seed: projects.md index	
+package	DigitalCentralGenAIAssistantTests	RAGAS gate	P3	0	seed: projects.md index	
+package	DigitalCentralGenAIEvaluationLambda	RAGAS gate	P3	0	seed: projects.md index	
+package	DigitalCentralEvaluationLambdaTests	RAGAS gate	P3	0	seed: projects.md index	
+package	DigitalCentralChatbotApplication	RAGAS gate	P3	0	seed: projects.md index	
+package	DigitalAccelerationDocumentation	Federated KB / RAGAS gate	P3	0	seed: projects.md index	
+package	DigitalCentralMCPGatewayCommonsCDK	Federated KB	P4	0	seed: projects.md index	
+package	DigitalCentralMCPGatewayInterceptorLambda	Federated KB	P4	0	seed: projects.md index	
+package	DigitalCentralMCPGatewayInterceptorLambdaTests	Federated KB	P4	0	seed: projects.md index	
+package	DigitalCentralSearchService	Federated KB	P4	0	seed: projects.md index	
+package	DigitalCentralSearchServiceCDK	Federated KB	P4	0	seed: projects.md index	
+package	LaunchAccelerationCommonsCDK	Dynamic BRD	P4	0	seed: projects.md index	
+package	LaunchAccelerationTaskDefinitions	Dynamic BRD	P4	0	seed: projects.md index	
+package	LaunchAccelerationDataManagementService	Dynamic BRD	P5	0	seed: projects.md index	
+package	LaunchAccelerationDataManagementCDK	Dynamic BRD	P5	0	seed: projects.md index	
+package	LaunchAccelerationDataManagementServiceModel	Dynamic BRD	P5	0	seed: projects.md index	
+package	LaunchAccelerationDataManagementServiceTypescriptModel	Dynamic BRD	P5	0	seed: projects.md index	
+package	LaunchAccelerationLambdaCommons	Dynamic BRD	P5	0	seed: projects.md index	
+package	LaunchAccelerationFeatureWorkflowDefinitions	Dynamic BRD	P5	0	seed: projects.md index	
+package	ACSFeatureBrdConfigOfflineClient	Dynamic BRD	P5	0	seed: projects.md index	
+package	ACSFeatureBrdConfigOfflineClientWrapper	Dynamic BRD	P5	0	seed: projects.md index	
+package	LaunchAccelerationApplicationCoreComponents	Dynamic BRD	P6	0	seed: projects.md index	
+package	LaunchAccelerationApplicationCoreCommons	Dynamic BRD	P6	0	seed: projects.md index	
+package	LaunchAccelerationApplicationCoreFacades	Dynamic BRD	P6	0	seed: projects.md index	
+package	LaunchAccelerationApplicationWebsite	Dynamic BRD	P6	0	seed: projects.md index	
+package	DigitalCentralFeatureHubWebsite	Dynamic BRD	P6	0	seed: projects.md index	
+package	ACSFeatureRegistryConfigOfflineClient	Dynamic BRD	P6	0	seed: projects.md index	
+package	ACSFeatureRegistryConfigOfflineClientWrapper	Dynamic BRD	P6	0	seed: projects.md index	

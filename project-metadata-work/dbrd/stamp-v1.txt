@@ -1,0 +1,9 @@
+stamp: 2026-12-03T11:54:44-08:00
+line: dbrd
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md
+files (path, bytes, sha256):
+../project-metadata/dynamic-brd/00-context.md	5322	7e4de6dca95a3f6fdfb14c389f9093e144e6999cd41ebb2161745050234ba3d2
+../project-metadata/dynamic-brd/01-dynamic-brd-part-1.md	61132	24ee27a8fcc009408606f7b1d3cc0763606634165e9d258ccf67419ae5563bcd
+../project-metadata/dynamic-brd/01-dynamic-brd-part-2.md	34978	edb46544010dffa7b3ca3d5b473417722cabdf58894613c659805ed454919ff3
+../project-metadata/dynamic-brd/README.md	2768	de14459faaa81e07b0a302b6ebcaeeeaba06a7a75c42b846af3c7ebab15110b2
+../project-metadata/dynamic-brd/glossary.md	4029	ae2c618dd2f8e17d701898bbaf9f62ebacfefb264362fff4eadbee5d65a717e0

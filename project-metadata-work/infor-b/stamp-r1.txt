@@ -1,0 +1,5 @@
+stamp: 2026-12-03T12:02:48-08:00
+line: infor-b
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+../../project-metadata/infor/02-lfso-defects.md	81239	ed2951e2b9c0668d16b2fea611b53bf7e530424313c0913bff42faacaf833175

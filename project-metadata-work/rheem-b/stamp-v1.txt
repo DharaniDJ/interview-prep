@@ -1,0 +1,6 @@
+stamp: 2026-12-03T11:55:42-08:00
+line: rheem-b
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md
+files (path, bytes, sha256):
+../project-metadata/rheem/02-e2e-test-framework.md	50535	c2ac799c1cca3ea99a927c2d5149c408882c1b2d1450bf02a4a7c873a11e91e9
+../project-metadata/rheem/03-regression-pipelines.md	43920	e4307d2bb88840d632fc2b87d56bbfba665e6de6d9124bdc9d41c91e5e3da754

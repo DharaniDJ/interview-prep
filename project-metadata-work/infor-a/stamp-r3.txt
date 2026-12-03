@@ -1,0 +1,9 @@
+stamp: 2026-12-03T12:33:55-08:00
+line: infor-a
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+../project-metadata/infor/README.md	4831	b15ae973e43b63446569052bd47056df31883e6d450fe5c5ead53c31f460640a
+../project-metadata/infor/00-context.md	12846	a2f1fc8f14cb4875166e30b09d8c2467038d0ebb304e2c9356ab7ba058bbdd76
+../project-metadata/infor/01-spring-cloud-kafka-outbox-part-1.md	36282	d5e0682e5a7bd4e612334e9aebcd0e82c239252bbeab9b99ba15e45459c0f982
+../project-metadata/infor/01-spring-cloud-kafka-outbox-part-2.md	65595	704a463ab43904a1f90544bf9c6b1a17d7e2632ba7fb9525e41ead012e82696e
+../project-metadata/infor/glossary.md	14786	cecd6f90bee2d703283fc7c62fe40c8e48b59ccf8e0af89ac4ed8a5979bc9017

@@ -1,0 +1,10 @@
+stamp: 2026-12-03T12:41:13-08:00
+line: fedkb
+checks passed: lint 0 violations, coverage map complete, every review ID has a response status
+files (path, bytes, sha256):
+../project-metadata/federated-kb/00-context.md	7811	b73022c67dbb4e0dde69537d36b2947165af72c8265f3c8a47b9875f5a0e718b
+../project-metadata/federated-kb/01-ingestion-pipeline-part-1.md	47213	5b44695032cd9b3e8bbb26d68619f90ae4cced968aac73c009a5d622e8a0b84a
+../project-metadata/federated-kb/01-ingestion-pipeline-part-2.md	44040	04c58252c35becd5caeafbd535fec915433c495debca70f18c44773ca886a7ef
+../project-metadata/federated-kb/02-self-service-portal.md	32200	00ad89aea9ece5dc9362d353ac8ff82df48f435256e8c71e3c1775dbaa06408e
+../project-metadata/federated-kb/README.md	2223	3b281037f8b05712196f4205ee926d56d4f3c2f12fce757fddd5c402a6b84758
+../project-metadata/federated-kb/glossary.md	6630	659af331a1345af73f4188fde2818ec95791e38c18af5383e73ff6be1bfd15eb

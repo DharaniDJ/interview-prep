@@ -1,0 +1,3 @@
+# selftest seed; the writer replaces this file
+zorbglat
+re:Kb[A-Z]\w+Handler

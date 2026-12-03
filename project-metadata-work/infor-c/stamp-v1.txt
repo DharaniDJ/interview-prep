@@ -1,0 +1,5 @@
+stamp: 2026-12-03T11:54:56-08:00
+line: infor-c
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md
+files (path, bytes, sha256):
+../../project-metadata/infor/03-erp-rest-apis-jenkins.md	83294	fd508baa72ba367de7436dd2e04929940b73d53b167561492cd51164bd4fff34

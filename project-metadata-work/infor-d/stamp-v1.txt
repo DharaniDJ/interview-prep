@@ -1,0 +1,5 @@
+stamp: 2026-12-03T11:54:36-08:00
+line: infor-d
+checks passed: lint 0 violations, coverage map complete, required file present: handover-v1.md
+files (path, bytes, sha256):
+/Users/nvchinta/.kiro/crew/workspace/interview-prep/project-metadata/infor/04-web-workers-dashboard.md	60142	7d06e26404e5a3dc207124d078eb16ae590b5ffa1ddd6e0cda40fd5c8a1f0e82
